@@ -1,4 +1,4 @@
-@import "tailwindcss";
+  @import "tailwindcss";
 
 /* ─── JODO Custom Theme ─── */
 @theme {
@@ -96,6 +96,7 @@ img {
   padding-left: 1rem;
   padding-right: 1rem;
 }
+
 @media (min-width: 640px) {
   .container-custom {
     padding-left: 1.5rem;
@@ -116,6 +117,7 @@ img {
   padding-top: 4rem;
   padding-bottom: 4rem;
 }
+
 @media (min-width: 768px) {
   .section-padding {
     padding-top: 5rem;
@@ -132,11 +134,13 @@ img {
   line-height: 1.2;
   max-width: 36rem;
 }
+
 @media (min-width: 640px) {
   .section-title {
     font-size: 2rem;
   }
 }
+
 .section-subtitle {
   margin-top: 0.75rem;
   color: #627d98;
@@ -153,6 +157,7 @@ img {
   padding: 1.5rem;
   transition: box-shadow 0.2s, border-color 0.2s;
 }
+
 .card:hover {
   box-shadow: 0 4px 24px rgba(16, 42, 67, 0.06);
 }
@@ -173,10 +178,12 @@ img {
   transition: transform 0.15s, box-shadow 0.15s;
   text-decoration: none;
 }
+
 .btn-primary:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 16px rgba(247, 128, 26, 0.3);
 }
+
 .btn-secondary {
   display: inline-flex;
   align-items: center;
@@ -192,10 +199,12 @@ img {
   transition: background 0.15s, border-color 0.15s;
   text-decoration: none;
 }
+
 .btn-secondary:hover {
   background: #f0f4f8;
   border-color: #bcccdc;
 }
+
 .btn-outline {
   display: inline-flex;
   align-items: center;
@@ -211,6 +220,7 @@ img {
   transition: all 0.15s;
   text-decoration: none;
 }
+
 .btn-outline:hover {
   border-color: #f7801a;
   color: #f7801a;
@@ -226,6 +236,7 @@ img {
   padding: 0.25rem 0.75rem;
   border-radius: 9999px;
 }
+
 .badge-saffron {
   display: inline-flex;
   align-items: center;
@@ -237,6 +248,7 @@ img {
   background: #fff8f0;
   color: #d96a0b;
 }
+
 .badge-navy {
   display: inline-flex;
   align-items: center;
@@ -248,6 +260,7 @@ img {
   background: #f0f4f8;
   color: #334e68;
 }
+
 .badge-green {
   display: inline-flex;
   align-items: center;
@@ -259,6 +272,7 @@ img {
   background: #f0fdf4;
   color: #16a34a;
 }
+
 /* Input fields */
 .input-field {
   width: 100%;
@@ -271,14 +285,17 @@ img {
   transition: border-color 0.15s, box-shadow 0.15s;
   outline: none;
 }
+
 .input-field:focus {
   border-color: #f7801a;
   box-shadow: 0 0 0 3px rgba(247, 128, 26, 0.1);
 }
+
 .input-field:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
 .input-field::placeholder {
   color: #9fb3c8;
 }
@@ -290,6 +307,7 @@ img {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
 .line-clamp-3 {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -300,124 +318,22 @@ img {
 /* Smooth scroll */
 html {
   scroll-behavior: smooth;
-  overflow-x: clip;
-}
-
-body {
-  overflow-x: clip;
-}
-
-:focus-visible {
-  outline: 2px solid #f7801a;
-  outline-offset: 3px;
-}
-
-.input-field:focus,
-.input-field:focus-visible {
-  outline: none;
-}
-
-.btn-primary,
-.btn-secondary,
-.btn-outline {
-  justify-content: center;
-}
-
-.btn-primary:disabled,
-.btn-secondary:disabled,
-.btn-outline:disabled {
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-  opacity: 0.55;
-}
-
-.card {
-  box-shadow: 0 1px 2px rgba(16, 42, 67, 0.04);
-}
-
-.card:hover {
-  border-color: #ffd5a0;
-  transform: translateY(-2px);
-}
-
-.pattern-grid {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-
-.field-error {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-top: 0.35rem;
-  color: #dc2626;
-  font-size: 0.75rem;
-}
-
-.skeleton {
-  border-radius: 0.75rem;
-  background: linear-gradient(90deg, #f0f4f8 25%, #e8e6e1 37%, #f0f4f8 63%);
-  background-size: 400% 100%;
-  animation: jodo-shimmer 1.2s ease infinite;
-}
-
-.toast {
-  position: fixed;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 70;
-  max-width: min(24rem, calc(100vw - 2rem));
-  border-radius: 1rem;
-  border: 1px solid #bbf7d0;
-  background: #fff;
-  color: #14532d;
-  box-shadow: 0 12px 40px rgba(16, 42, 67, 0.16);
-  padding: 0.85rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-@keyframes jodo-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: 0 0; }
-}
-
-@media (max-width: 640px) {
-  .btn-primary,
-  .btn-secondary,
-  .btn-outline {
-    min-height: 44px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .card,
-  .btn-primary,
-  .skeleton {
-    transition: none;
-    animation: none;
-  }
-  .card:hover,
-  .btn-primary:hover {
-    transform: none;
-  }
 }
 
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
 }
+
 ::-webkit-scrollbar-track {
   background: #faf9f7;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #bcccdc;
   border-radius: 999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #9fb3c8;
 }

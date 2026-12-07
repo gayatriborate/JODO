@@ -22,3 +22,30 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Laravel backend
+/backend/.env
+/backend/.env.*
+!/backend/.env.example
+/backend/vendor/
+/backend/node_modules/
+/backend/storage/*.key
+/backend/bootstrap/cache/*
+
+# Frontend generated files
+/frontend/node_modules/
+/frontend/dist/
+
+# Android generated build files
+/frontend/android/.gradle/
+/frontend/android/**/build/
+/frontend/android/local.properties
+/frontend/android/.idea/
+
+# Database backups
+*.sql
+*.sql.gz
+
+# Temporary ZIP archives
+/frontend/dist.zip
+/frontend/src/pages/*.zip

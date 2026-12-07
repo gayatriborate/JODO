@@ -1,0 +1,140 @@
+/*
+ * Targeted horizontal spacing & responsive layout improvements.
+ * Strictly scoped to sections/containers AFTER each page's first/hero section
+ * so Navbar, Footer, Auth pages, Admin Panel, and all first/hero sections stay unchanged.
+ */
+
+main.flex-1 {
+  min-width: 0;
+  overflow-x: clip;
+}
+
+/* Remove doubled horizontal gutter where a lower <section> wraps .container-custom */
+main.flex-1 > * > section:first-of-type ~ section:has(> .container-custom) {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Reduce unnecessary left/right empty space on lower sections across all viewports */
+main.flex-1 > * > section:first-of-type ~ section .container-custom,
+main.flex-1 > * > section:first-of-type ~ section.container-custom,
+main.flex-1 > * > section:first-of-type ~ .container-custom,
+main.flex-1 > * > section:first-of-type ~ main {
+  width: 100%;
+  max-width: 100%;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  main.flex-1 > * > section:first-of-type ~ section .container-custom,
+  main.flex-1 > * > section:first-of-type ~ section.container-custom,
+  main.flex-1 > * > section:first-of-type ~ .container-custom,
+  main.flex-1 > * > section:first-of-type ~ main {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  main.flex-1 > * > section:first-of-type ~ section .container-custom,
+  main.flex-1 > * > section:first-of-type ~ section.container-custom,
+  main.flex-1 > * > section:first-of-type ~ .container-custom,
+  main.flex-1 > * > section:first-of-type ~ main {
+    max-width: 1380px;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+
+  main.flex-1 > * > section:first-of-type ~ section .section-subtitle {
+    max-width: 44rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  main.flex-1 > * > section:first-of-type ~ section .container-custom,
+  main.flex-1 > * > section:first-of-type ~ section.container-custom,
+  main.flex-1 > * > section:first-of-type ~ .container-custom,
+  main.flex-1 > * > section:first-of-type ~ main {
+    max-width: 1460px;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  main.flex-1 > * > section:first-of-type ~ section .container-custom,
+  main.flex-1 > * > section:first-of-type ~ section.container-custom,
+  main.flex-1 > * > section:first-of-type ~ .container-custom,
+  main.flex-1 > * > section:first-of-type ~ main {
+    max-width: 1580px;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+/* Prevent horizontal overflow from grid/flex items and long text in lower sections */
+main.flex-1 > * > section:first-of-type ~ section .grid > *,
+main.flex-1 > * > section:first-of-type ~ section .flex > :not(svg),
+main.flex-1 > * > section:first-of-type ~ .container-custom .grid > *,
+main.flex-1 > * > section:first-of-type ~ .container-custom .flex > :not(svg),
+main.flex-1 > * > section:first-of-type ~ main .grid > *,
+main.flex-1 > * > section:first-of-type ~ main .flex > :not(svg) {
+  min-width: 0;
+}
+
+main.flex-1 > * > section:first-of-type ~ section :where(h1, h2, h3, h4, p, a, span, li),
+main.flex-1 > * > section:first-of-type ~ .container-custom :where(h1, h2, h3, h4, p, a, span, li),
+main.flex-1 > * > section:first-of-type ~ main :where(h1, h2, h3, h4, p, a, span, li) {
+  overflow-wrap: break-word;
+}
+
+/* Mobile responsiveness refinements (strictly lower sections only) */
+@media (max-width: 639px) {
+  main.flex-1 > * > section:first-of-type ~ section.section-padding {
+    padding-top: 2.5rem;
+    padding-bottom: 2.5rem;
+  }
+
+  main.flex-1 > * > section:first-of-type ~ section .p-7,
+  main.flex-1 > * > section:first-of-type ~ section .p-8,
+  main.flex-1 > * > section:first-of-type ~ section .p-10,
+  main.flex-1 > * > section:first-of-type ~ .container-custom .p-7,
+  main.flex-1 > * > section:first-of-type ~ .container-custom .p-8,
+  main.flex-1 > * > section:first-of-type ~ .container-custom .p-10,
+  main.flex-1 > * > section:first-of-type ~ main .p-7,
+  main.flex-1 > * > section:first-of-type ~ main .p-8,
+  main.flex-1 > * > section:first-of-type ~ main .p-10 {
+    padding: 1.25rem;
+  }
+
+  main.flex-1 > * > section:first-of-type ~ section .gap-14,
+  main.flex-1 > * > section:first-of-type ~ section .gap-12 {
+    gap: 1.75rem;
+  }
+
+  main.flex-1 > * > section:first-of-type ~ section .relative > .absolute {
+    max-width: calc(100% - 2rem);
+  }
+
+  main.flex-1 > * > section:first-of-type ~ section .btn-primary,
+  main.flex-1 > * > section:first-of-type ~ section .btn-secondary,
+  main.flex-1 > * > section:first-of-type ~ section .btn-outline,
+  main.flex-1 > * > section:first-of-type ~ .container-custom .btn-primary,
+  main.flex-1 > * > section:first-of-type ~ .container-custom .btn-secondary,
+  main.flex-1 > * > section:first-of-type ~ .container-custom .btn-outline,
+  main.flex-1 > * > section:first-of-type ~ main .btn-primary,
+  main.flex-1 > * > section:first-of-type ~ main .btn-secondary,
+  main.flex-1 > * > section:first-of-type ~ main .btn-outline {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  main.flex-1 > * > section:first-of-type ~ section .flex.justify-between,
+  main.flex-1 > * > section:first-of-type ~ .container-custom .flex.justify-between,
+  main.flex-1 > * > section:first-of-type ~ main .flex.justify-between {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
