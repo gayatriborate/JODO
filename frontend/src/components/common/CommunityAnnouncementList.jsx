@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FileText, Loader2, Megaphone, Pin } from 'lucide-react';
-import { getCommunityAnnouncements } from '../../services/userFeatures';
+import { getCommunityAnnouncements, resolveMediaUrl } from '../../services/userFeatures';
 
 export default function CommunityAnnouncementList({ communityId }) {
   const [announcements, setAnnouncements] = useState([]);
@@ -91,7 +91,7 @@ export default function CommunityAnnouncementList({ communityId }) {
 
               {item.image_url && (
                 <img
-                  src={item.image_url}
+                  src={resolveMediaUrl(item.image_url)}
                   alt={item.title || 'Announcement image'}
                   className="mt-5 max-h-80 w-full rounded-2xl object-cover"
                 />
@@ -99,7 +99,7 @@ export default function CommunityAnnouncementList({ communityId }) {
 
               {item.attachment_url && (
                 <a
-                  href={item.attachment_url}
+                  href={resolveMediaUrl(item.attachment_url)}
                   target="_blank"
                   rel="noreferrer"
                   className="mt-4 inline-flex items-center gap-2 font-semibold text-orange-600 hover:underline"

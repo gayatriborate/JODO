@@ -6,6 +6,7 @@ use App\Models\Community;
 use App\Models\Event;
 use App\Support\AdminPermissions;
 use App\Support\AdminScope;
+use App\Support\NotificationDispatcher;
 use App\Models\Admin;
 use App\Models\District;
 use App\Models\SystemSetting;
@@ -254,6 +255,8 @@ class AdminEventController extends Controller
         $event->load(['community:id,name', 'creator:id,name,email'])
             ->loadCount('registrations');
 
+        NotificationDispatcher::eventUpdated($event);
+
         return response()->json([
             'message' => 'Event updated successfully.',
             'event' => $this->eventPayload($event, true),
@@ -278,6 +281,13 @@ class AdminEventController extends Controller
         if ($changed) {
             $event->status = $data['status'];
             $event->save();
+
+            if ($event->status === 'published') {
+                NotificationDispatcher::eventPublished(
+                    $event,
+                    $request->user() instanceof Admin ? $request->user() : null
+                );
+            }
         }
 
         $event->load(['community:id,name', 'creator:id,name,email'])

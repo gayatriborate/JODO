@@ -207,4 +207,134 @@ final class AdminScope
             $admin
         )->exists();
     }
+
+    public static function describe(Admin $admin): array
+    {
+        $admin->loadMissing([
+            'role:id,name,slug',
+            'state:id,name',
+            'district:id,name,state_id',
+            'district.state:id,name',
+            'community:id,name,state_id,district_id',
+            'community.state:id,name',
+            'community.district:id,name,state_id',
+            'community.district.state:id,name',
+        ]);
+
+        $roleSlug = $admin->role?->slug;
+        $community = $admin->community;
+        $district = $admin->district ?? $community?->district;
+        $state = $admin->state
+            ?? $district?->state
+            ?? $community?->state
+            ?? $community?->district?->state;
+
+        $stateData = $state ? ['id' => $state->id, 'name' => $state->name] : null;
+        $districtData = $district ? ['id' => $district->id, 'name' => $district->name] : null;
+        $communityData = $community ? ['id' => $community->id, 'name' => $community->name] : null;
+
+        if ($roleSlug === 'super-admin') {
+            return [
+                'type' => 'platform',
+                'assigned' => true,
+                'label' => 'Platform-wide Access',
+                'country' => 'India',
+                'state' => $stateData,
+                'district' => $districtData,
+                'community' => $communityData,
+            ];
+        }
+
+        if ($roleSlug === 'national-administrator') {
+            return [
+                'type' => 'national',
+                'assigned' => true,
+                'label' => 'National Scope: India',
+                'country' => 'India',
+                'state' => $stateData,
+                'district' => $districtData,
+                'community' => $communityData,
+            ];
+        }
+
+        if ($roleSlug === 'content-moderator') {
+            return [
+                'type' => 'moderation',
+                'assigned' => true,
+                'label' => 'Platform-wide Moderation Access',
+                'country' => 'India',
+                'state' => $stateData,
+                'district' => $districtData,
+                'community' => $communityData,
+            ];
+        }
+
+        if ($roleSlug === 'state-administrator') {
+            $assigned = $admin->state_id !== null && $state !== null;
+            return [
+                'type' => 'state',
+                'assigned' => $assigned,
+                'label' => $assigned
+                    ? "State Scope: {$state->name}, India"
+                    : 'Scope not assigned',
+                'country' => 'India',
+                'state' => $stateData,
+                'district' => null,
+                'community' => null,
+            ];
+        }
+
+        if ($roleSlug === 'district-administrator') {
+            $assigned = $admin->district_id !== null && $district !== null;
+            $parts = array_values(array_filter([
+                $district?->name,
+                $state?->name,
+                'India',
+            ]));
+
+            return [
+                'type' => 'district',
+                'assigned' => $assigned,
+                'label' => $assigned
+                    ? 'District Scope: ' . implode(', ', $parts)
+                    : 'Scope not assigned',
+                'country' => 'India',
+                'state' => $stateData,
+                'district' => $districtData,
+                'community' => null,
+            ];
+        }
+
+        if ($roleSlug === 'community-coordinator') {
+            $assigned = $admin->community_id !== null && $community !== null;
+            $parts = array_values(array_filter([
+                $community?->name,
+                $district?->name,
+                $state?->name,
+                'India',
+            ]));
+
+            return [
+                'type' => 'community',
+                'assigned' => $assigned,
+                'label' => $assigned
+                    ? 'Community Scope: ' . implode(', ', $parts)
+                    : 'Scope not assigned',
+                'country' => 'India',
+                'state' => $stateData,
+                'district' => $districtData,
+                'community' => $communityData,
+            ];
+        }
+
+        return [
+            'type' => 'unassigned',
+            'assigned' => false,
+            'label' => 'Scope not assigned',
+            'country' => 'India',
+            'state' => $stateData,
+            'district' => $districtData,
+            'community' => $communityData,
+        ];
+    }
 }

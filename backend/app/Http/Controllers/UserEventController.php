@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\CommunityMember;
+use App\Support\NotificationDispatcher;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -149,6 +150,8 @@ class UserEventController extends Controller
 
         throw $exception;
     }
+
+    NotificationDispatcher::eventRegistered($event, $request->user());
 
     return response()->json([
         'message' => 'Event registration successful.',

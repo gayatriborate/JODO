@@ -9,6 +9,56 @@ import {
   updateAdminCommunityAnnouncementPin,
   deleteAdminCommunityAnnouncement,
 } from '../../services/auth';
+import { resolveMediaUrl } from '../../services/userFeatures';
+
+const MAX_ANNOUNCEMENT_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_ANNOUNCEMENT_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const ALLOWED_ANNOUNCEMENT_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+
+function validateAnnouncementImageFile(file) {
+  if (!file) return '';
+
+  const fileType = (file.type || '').toLowerCase();
+  const fileName = (file.name || '').toLowerCase();
+  const extension = fileName.includes('.') ? fileName.split('.').pop() : '';
+
+  const hasValidType = ALLOWED_ANNOUNCEMENT_IMAGE_TYPES.includes(fileType);
+  const hasValidExtension = ALLOWED_ANNOUNCEMENT_IMAGE_EXTENSIONS.includes(extension);
+
+  if (!hasValidType && !(fileType === '' && hasValidExtension)) {
+    return 'Unsupported image format. Please upload JPG, PNG, or WEBP.';
+  }
+
+  if (file.size > MAX_ANNOUNCEMENT_IMAGE_BYTES) {
+    return 'Image size exceeds 5 MB. Please upload a smaller image.';
+  }
+
+  return '';
+}
+
+function getAnnouncementUploadErrorMessage(err, hasImage) {
+  if (err?.response?.status === 413) {
+    return 'Image size exceeds 5 MB. Please upload a smaller image.';
+  }
+
+  const imageError = err?.response?.data?.errors?.image?.[0];
+  if (imageError) {
+    if (imageError === 'The image failed to upload.') {
+      return 'Image upload failed. Please try again.';
+    }
+    return imageError;
+  }
+
+  const message = err?.response?.data?.message;
+  if (message) {
+    if (message === 'The image failed to upload.') {
+      return 'Image upload failed. Please try again.';
+    }
+    return message;
+  }
+
+  return hasImage ? 'Image upload failed. Please try again.' : 'Unable to save announcement.';
+}
 
 import {
   Megaphone,
@@ -92,6 +142,14 @@ export default function CommunityAnnouncementManager({ communityId }) {
       return;
     }
 
+    if (form.image) {
+      const imageValidationError = validateAnnouncementImageFile(form.image);
+      if (imageValidationError) {
+        setError(imageValidationError);
+        return;
+      }
+    }
+
     try {
       setSaving(true);
       setError('');
@@ -128,10 +186,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
       resetForm();
       await loadAnnouncements();
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        'Unable to save announcement.'
-      );
+      setError(getAnnouncementUploadErrorMessage(err, Boolean(form.image)));
     } finally {
       setSaving(false);
     }
@@ -358,15 +413,39 @@ export default function CommunityAnnouncementManager({ communityId }) {
 
             <input
               type="file"
-              accept="image/*"
-              onChange={(e) =>
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const file = e.target.files?.[0] || null;
+                if (!file) {
+                  setForm((prev) => ({
+                    ...prev,
+                    image: null,
+                  }));
+                  return;
+                }
+
+                const validationError = validateAnnouncementImageFile(file);
+                if (validationError) {
+                  setError(validationError);
+                  e.target.value = '';
+                  setForm((prev) => ({
+                    ...prev,
+                    image: null,
+                  }));
+                  return;
+                }
+
+                setError('');
                 setForm((prev) => ({
                   ...prev,
-                  image: e.target.files?.[0] || null,
-                }))
-              }
+                  image: file,
+                }));
+              }}
               className="w-full text-sm"
             />
+            <p className="mt-1 text-xs text-slate-500">
+              Supported formats: JPG, JPEG, PNG, WEBP. Maximum size: 5 MB.
+            </p>
           </div>
 
           <div>
@@ -483,7 +562,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
               {/* Image */}
               {item.image_url && (
                 <img
-                  src={item.image_url}
+                  src={resolveMediaUrl(item.image_url)}
                   alt={item.title || 'Announcement image'}
                   className="mt-5 max-h-80 w-full rounded-2xl object-cover"
                 />
@@ -492,7 +571,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
               {/* PDF */}
               {item.attachment_url && (
                 <a
-                  href={item.attachment_url}
+                  href={resolveMediaUrl(item.attachment_url)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 mt-4 text-orange-600 font-semibold hover:underline"

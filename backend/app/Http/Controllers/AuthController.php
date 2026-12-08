@@ -13,6 +13,8 @@ use App\Models\User;
 use App\Models\OtpChallenge;
 use App\Models\SystemSetting;
 use App\Support\AdminPermissions;
+use App\Support\AdminScope;
+use App\Support\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -145,6 +147,8 @@ class AuthController extends Controller
             $request->session()->regenerate();
         }
 
+        NotificationDispatcher::citizenRegistered($user);
+
         return response()->json([
             'message' => 'Registration successful.',
             'user' => $this->userPayload($user->fresh()),
@@ -187,7 +191,8 @@ class AuthController extends Controller
 
 public function adminMe(Request $request): JsonResponse
 {
-    $admin = $request->user()->load('role');
+    $admin = $request->user();
+    $scope = AdminScope::describe($admin);
 
     return response()->json([
         'admin' => [
@@ -196,12 +201,17 @@ public function adminMe(Request $request): JsonResponse
             'email' => $admin->email,
             'role_id' => $admin->role_id,
             'role' => $admin->role?->slug,
+            'role_name' => $admin->role?->name,
             'status' => $admin->status,
             'username' => $admin->username,
             'must_change_password' => (bool) $admin->must_change_password,
             'state_id' => $admin->state_id,
             'district_id' => $admin->district_id,
             'community_id' => $admin->community_id,
+            'state' => $scope['state'],
+            'district' => $scope['district'],
+            'community' => $scope['community'],
+            'assigned_scope' => $scope,
             'permissions' => AdminPermissions::forRole(
                 $admin->role?->slug
             ),
@@ -360,6 +370,8 @@ public function adminMe(Request $request): JsonResponse
 
         $token = $user->createToken('jodo-auth')->plainTextToken;
 
+        NotificationDispatcher::citizenRegistered($user);
+
         return response()->json([
             'message' => 'Registration successful.',
             'token' => $token,
@@ -447,6 +459,8 @@ public function adminLogin(Request $request): JsonResponse
         'last_login_at' => now(),
     ]);
 
+    $scope = AdminScope::describe($admin);
+
     return response()->json([
         'message' => 'Admin login successful.',
         'token' => $token,
@@ -456,9 +470,17 @@ public function adminLogin(Request $request): JsonResponse
             'email' => $admin->email,
             'role_id' => $admin->role_id,
             'role' => $admin->role?->slug,
+            'role_name' => $admin->role?->name,
             'status' => $admin->status,
             'username' => $admin->username,
             'must_change_password' => (bool) $admin->must_change_password,
+            'state_id' => $admin->state_id,
+            'district_id' => $admin->district_id,
+            'community_id' => $admin->community_id,
+            'state' => $scope['state'],
+            'district' => $scope['district'],
+            'community' => $scope['community'],
+            'assigned_scope' => $scope,
         ],
     ]);
 }

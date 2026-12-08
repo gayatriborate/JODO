@@ -9,10 +9,12 @@ use App\Models\Admin;
 use App\Models\User;
 use App\Support\AdminPermissions;
 use App\Support\AdminScope;
+use App\Support\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Models\CommunityJoinPayment;
 use App\Models\SystemSetting;
 use App\Models\District;
@@ -64,10 +66,12 @@ class AnnouncementController extends Controller
     {
         $this->authorizeManager($request, $community->id);
 
+        $this->ensureValidAnnouncementImageUpload($request);
+
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
-            'image' => ['nullable', 'image', 'max:5120'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'attachment' => [
                 'nullable',
                 'file',
@@ -79,7 +83,7 @@ class AnnouncementController extends Controller
             'state_id' => ['sometimes', 'nullable', 'integer', 'exists:states,id'],
             'district_id' => ['sometimes', 'nullable', 'integer', 'exists:districts,id'],
             'expires_at' => ['sometimes', 'nullable', 'date'],
-        ]);
+        ], $this->announcementValidationMessages());
 
         $this->validateAnnouncementScope($request->user(), $community, $data);
 
@@ -89,10 +93,16 @@ class AnnouncementController extends Controller
         unset($data['image'], $data['attachment']);
 
         if ($image) {
-            $data['image'] = $image->store(
+            $storedImage = $image->store(
                 'announcements/images',
                 'public'
             );
+            if ($storedImage === false) {
+                throw ValidationException::withMessages([
+                    'image' => ['Image upload failed. Please try again.'],
+                ]);
+            }
+            $data['image'] = $storedImage;
         }
 
         if ($attachment) {
@@ -113,9 +123,18 @@ class AnnouncementController extends Controller
 
         $announcement = Announcement::create($data);
 
+        $actor = $request->user() instanceof Admin ? $request->user() : null;
         if ($announcement->status === 'published') {
             $this->notifyPublishedAnnouncement($community, $announcement);
         }
+
+        NotificationDispatcher::announcementNotified(
+            $announcement,
+            $community,
+            $announcement->status === 'published',
+            $actor,
+            true
+        );
 
         return response()->json([
             'message' => 'Announcement created successfully.',
@@ -138,10 +157,12 @@ class AnnouncementController extends Controller
             404
         );
 
+        $this->ensureValidAnnouncementImageUpload($request);
+
         $data = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['sometimes', 'required', 'string'],
-            'image' => ['nullable', 'image', 'max:5120'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'attachment' => [
                 'nullable',
                 'file',
@@ -152,19 +173,25 @@ class AnnouncementController extends Controller
             'state_id' => ['sometimes', 'nullable', 'integer', 'exists:states,id'],
             'district_id' => ['sometimes', 'nullable', 'integer', 'exists:districts,id'],
             'expires_at' => ['sometimes', 'nullable', 'date'],
-        ]);
+        ], $this->announcementValidationMessages());
 
         $this->validateAnnouncementScope($request->user(), $community, $data);
 
         if ($request->hasFile('image')) {
+            $storedImage = $request->file('image')->store(
+                'announcements/images',
+                'public'
+            );
+            if ($storedImage === false) {
+                throw ValidationException::withMessages([
+                    'image' => ['Image upload failed. Please try again.'],
+                ]);
+            }
             if ($announcement->image) {
                 Storage::disk('public')->delete($announcement->image);
             }
 
-            $data['image'] = $request->file('image')->store(
-                'announcements/images',
-                'public'
-            );
+            $data['image'] = $storedImage;
         } else {
             unset($data['image']);
         }
@@ -194,6 +221,13 @@ class AnnouncementController extends Controller
 
         if (! $wasPublished && $isNowPublished) {
             $this->notifyPublishedAnnouncement($community, $announcement);
+            NotificationDispatcher::announcementNotified(
+                $announcement,
+                $community,
+                true,
+                $request->user() instanceof Admin ? $request->user() : null,
+                false
+            );
         }
 
         return response()->json([
@@ -231,6 +265,13 @@ class AnnouncementController extends Controller
 
         if (! $wasPublished && $announcement->status === 'published') {
             $this->notifyPublishedAnnouncement($community, $announcement);
+            NotificationDispatcher::announcementNotified(
+                $announcement,
+                $community,
+                true,
+                $request->user() instanceof Admin ? $request->user() : null,
+                false
+            );
         }
 
         return response()->json([
@@ -387,7 +428,7 @@ class AnnouncementController extends Controller
         }
 
         $settings = SystemSetting::first();
-        if (! $settings?->community_announcements_notifications) {
+        if ($settings && (! $settings->user_notifications || ! $settings->community_announcements_notifications)) {
             return;
         }
 
@@ -408,6 +449,36 @@ class AnnouncementController extends Controller
     /**
      * Standard announcement response.
      */
+    private function ensureValidAnnouncementImageUpload(Request $request): void
+    {
+        $uploadedFile = $request->file('image');
+        $rawError = $_FILES['image']['error'] ?? ($uploadedFile ? $uploadedFile->getError() : null);
+
+        if ($rawError === null || $rawError === UPLOAD_ERR_OK || $rawError === UPLOAD_ERR_NO_FILE) {
+            return;
+        }
+
+        if (in_array($rawError, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw ValidationException::withMessages([
+                'image' => ['Image size exceeds 5 MB. Please upload a smaller image.'],
+            ]);
+        }
+
+        throw ValidationException::withMessages([
+            'image' => ['Image upload failed. Please try again.'],
+        ]);
+    }
+
+    private function announcementValidationMessages(): array
+    {
+        return [
+            'image.max' => 'Image size exceeds 5 MB. Please upload a smaller image.',
+            'image.image' => 'Unsupported image format. Please upload JPG, PNG, or WEBP.',
+            'image.mimes' => 'Unsupported image format. Please upload JPG, PNG, or WEBP.',
+            'image.uploaded' => 'Image upload failed. Please try again.',
+        ];
+    }
+
     private function payload(Announcement $announcement): array
     {
         return [

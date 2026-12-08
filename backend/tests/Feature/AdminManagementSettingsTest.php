@@ -310,6 +310,148 @@ class AdminManagementSettingsTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_admin_management_hides_self_blocks_self_edit_and_enforces_rbac_safe_deletion(): void
+    {
+        $stateA = State::create(['name' => 'Maharashtra', 'code' => 'MH']);
+        $stateB = State::create(['name' => 'Gujarat', 'code' => 'GJ']);
+        $districtA1 = District::create(['name' => 'Pune', 'state_id' => $stateA->id]);
+        $districtA2 = District::create(['name' => 'Nashik', 'state_id' => $stateA->id]);
+        $communityA1 = Community::create([
+            'name' => 'Pune Civics',
+            'slug' => 'pune-civics',
+            'status' => 'active',
+            'state_id' => $stateA->id,
+            'district_id' => $districtA1->id,
+        ]);
+        $communityA2 = Community::create([
+            'name' => 'Nashik Civics',
+            'slug' => 'nashik-civics',
+            'status' => 'active',
+            'state_id' => $stateA->id,
+            'district_id' => $districtA2->id,
+        ]);
+
+        $primarySuper = $this->createScopedAdmin('super-admin', 'primary-super@example.test');
+        $otherSuper = $this->createScopedAdmin('super-admin', 'second-super-prot@example.test');
+        $stateAdminA = $this->createScopedAdmin('state-administrator', 'mh-state@example.test', $stateA->id);
+        $peerStateAdminA = $this->createScopedAdmin('state-administrator', 'mh-state-peer@example.test', $stateA->id);
+        $stateAdminB = $this->createScopedAdmin('state-administrator', 'gj-state@example.test', $stateB->id);
+        $districtAdminA1 = $this->createScopedAdmin('district-administrator', 'pune-dist@example.test', $stateA->id, $districtA1->id);
+        $districtAdminA2 = $this->createScopedAdmin('district-administrator', 'nashik-dist@example.test', $stateA->id, $districtA2->id);
+        $coordA1 = $this->createScopedAdmin('community-coordinator', 'pune-coord@example.test', $stateA->id, $districtA1->id, $communityA1->id);
+        $coordA2 = $this->createScopedAdmin('community-coordinator', 'nashik-coord@example.test', $stateA->id, $districtA2->id, $communityA2->id);
+        $moderator = $this->createScopedAdmin('content-moderator', 'mod-rbac@example.test');
+
+        // Seed an audit log entry owned by $coordA1 to confirm historical audit logs are preserved on deletion
+        DB::table('audit_logs')->insert([
+            'user_id' => null,
+            'admin_id' => $coordA1->id,
+            'action' => 'POST api/admin/communities/1/announcements',
+            'entity_type' => 'admin_action',
+            'entity_id' => null,
+            'metadata' => json_encode(['note' => 'historical log']),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // 1. Logged-in admin never appears in own list and cannot show/edit/delete self
+        $superListEmails = collect(
+            $this->actingAs($primarySuper, 'sanctum')->getJson('/api/admin/admins')->assertOk()->json('data')
+        )->pluck('email')->all();
+        $this->assertNotContains('primary-super@example.test', $superListEmails);
+
+        $this->actingAs($primarySuper, 'sanctum')
+            ->getJson("/api/admin/admins/{$primarySuper->id}")
+            ->assertForbidden();
+        $this->actingAs($primarySuper, 'sanctum')
+            ->patchJson("/api/admin/admins/{$primarySuper->id}", ['name' => 'Hacked Self'])
+            ->assertForbidden();
+        $this->actingAs($primarySuper, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$primarySuper->id}")
+            ->assertUnprocessable();
+
+        // 2. Primary / Super Admin account cannot be deleted even by another super-admin or lower roles
+        $this->actingAs($otherSuper, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$primarySuper->id}")
+            ->assertForbidden();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($stateAdminA, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$primarySuper->id}")
+            ->assertForbidden();
+
+        // 3. Content moderator without ADMINS_MANAGE cannot delete
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($moderator, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$coordA1->id}")
+            ->assertForbidden();
+
+        // 4. State Admin cannot delete out-of-state admin or peer State Admin
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($stateAdminA, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$stateAdminB->id}")
+            ->assertForbidden();
+        $this->actingAs($stateAdminA, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$peerStateAdminA->id}")
+            ->assertForbidden();
+
+        // 5. District Admin cannot delete out-of-district coordinator or peer District Admin,
+        //    but CAN delete coordinator in own district (while preserving historical audit logs!)
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($districtAdminA1, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$districtAdminA2->id}")
+            ->assertForbidden();
+        $this->actingAs($districtAdminA1, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$coordA2->id}")
+            ->assertForbidden();
+
+        $this->actingAs($districtAdminA1, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$coordA1->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Administrator deleted successfully.');
+
+        $this->assertDatabaseMissing('admins', ['id' => $coordA1->id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'POST api/admin/communities/1/announcements',
+            'admin_id' => null,
+        ]);
+
+        // 6. State Admin can delete District Admin in their state
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($stateAdminA, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$districtAdminA2->id}")
+            ->assertOk();
+        $this->assertDatabaseMissing('admins', ['id' => $districtAdminA2->id]);
+
+        // 7. Super Admin can delete non-super-admin accounts (e.g. moderator)
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($primarySuper, 'sanctum')
+            ->deleteJson("/api/admin/admins/{$moderator->id}")
+            ->assertOk();
+        $this->assertDatabaseMissing('admins', ['id' => $moderator->id]);
+    }
+
+    private function createScopedAdmin(
+        string $roleSlug,
+        string $email,
+        ?int $stateId = null,
+        ?int $districtId = null,
+        ?int $communityId = null
+    ): Admin {
+        return Admin::create([
+            'name' => 'Admin ' . $email,
+            'email' => $email,
+            'username' => str_replace(['@', '.'], '_', $email),
+            'password' => 'admin-password',
+            'role_id' => Role::where('slug', $roleSlug)->value('id'),
+            'state_id' => $stateId,
+            'district_id' => $districtId,
+            'community_id' => $communityId,
+            'status' => 'active',
+            'must_change_password' => false,
+            'password_changed_at' => now(),
+        ]);
+    }
+
     private function createAdmin(string $roleSlug, string $email): Admin
     {
         return Admin::create([

@@ -1,16 +1,32 @@
 import React from 'react';
+import { MapPin, Shield } from 'lucide-react';
+import { formatAdminScope } from '../../utils/adminScope';
+import {
+  formatAdminActivityLabel,
+  formatAdminActivityMeta,
+  isTechnicalActivity,
+} from '../../utils/adminActivity';
 
 export default function RoleDashboard({
   title,
   subtitle,
   statistics = {},
   dashboard,
+  adminIdentity,
   loading,
   error,
   links = [],
   onNavigate,
 }) {
   const entries = Object.entries(statistics).filter(([, value]) => value !== undefined);
+  const scopeSource = dashboard?.assigned_scope
+    ? { assigned_scope: dashboard.assigned_scope }
+    : adminIdentity;
+  const scope = scopeSource ? formatAdminScope(scopeSource) : null;
+  const roleDisplay =
+    adminIdentity?.role_name ||
+    (adminIdentity?.role ? adminIdentity.role.replace(/-/g, ' ') : '') ||
+    title.replace(/ Dashboard$/, '');
 
   return (
     <section>
@@ -18,6 +34,30 @@ export default function RoleDashboard({
         <p className="text-[10px] font-bold uppercase tracking-[2px] text-saffron-300">JODO {title}</p>
         <h2 className="mt-3 text-2xl font-extrabold sm:text-4xl">{title}</h2>
         <p className="mt-3 max-w-2xl text-sm text-white/70">{subtitle}</p>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold capitalize text-white">
+            <Shield className="h-3.5 w-3.5 text-saffron-300" />
+            Role: {roleDisplay}
+          </span>
+
+          {scope ? (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
+                scope.assigned
+                  ? 'border-saffron-300/40 bg-saffron-500/20 text-saffron-100'
+                  : 'border-amber-300/60 bg-amber-500/25 text-amber-100'
+              }`}
+            >
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-saffron-300" />
+              {scope.label}
+            </span>
+          ) : loading ? (
+            <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs text-white/75">
+              Loading assigned scope...
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {loading && <p role="status" className="mb-4 text-sm text-navy-500">Loading dashboard data...</p>}
@@ -53,14 +93,30 @@ export default function RoleDashboard({
         <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm">
           <h3 className="font-extrabold text-navy-900">Recent Activities</h3>
           <div className="mt-4 space-y-3">
-            {(dashboard?.recent_activities || []).length === 0 ? (
-              <p className="text-sm text-navy-400">{loading ? 'Loading activities...' : 'No recent activities.'}</p>
-            ) : dashboard.recent_activities.map((activity) => (
-              <div key={activity.id} className="border-b border-navy-50 pb-3 last:border-0">
-                <p className="text-sm font-bold text-navy-800">{activity.action}</p>
-                <p className="mt-1 text-xs text-navy-400">{activity.actor_name || activity.entity_type}</p>
-              </div>
-            ))}
+            {(() => {
+              const visibleActivities = (dashboard?.recent_activities || []).filter(
+                (activity) => !isTechnicalActivity(activity?.action)
+              );
+
+              if (visibleActivities.length === 0) {
+                return (
+                  <p className="text-sm text-navy-400">
+                    {loading ? 'Loading activities...' : 'No recent management activities.'}
+                  </p>
+                );
+              }
+
+              return visibleActivities.map((activity) => (
+                <div key={activity.id} className="border-b border-navy-50 pb-3 last:border-0">
+                  <p className="text-sm font-bold text-navy-800">
+                    {formatAdminActivityLabel(activity.action)}
+                  </p>
+                  <p className="mt-1 text-xs text-navy-400">
+                    {formatAdminActivityMeta(activity)}
+                  </p>
+                </div>
+              ));
+            })()}
           </div>
         </div>
 

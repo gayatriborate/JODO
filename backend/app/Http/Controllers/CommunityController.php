@@ -11,6 +11,7 @@ use App\Models\CommunityJoinPayment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Support\NotificationDispatcher;
 
 class CommunityController extends Controller
 {
@@ -128,6 +129,8 @@ class CommunityController extends Controller
                 'payment_required' => true,
             ], 403);
         }
+
+        NotificationDispatcher::communityJoined($community, $request->user());
 
         return response()->json([
             'message' => 'Community joined successfully.',

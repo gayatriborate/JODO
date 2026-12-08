@@ -8,6 +8,10 @@ import { languages, indianStates } from '../data/india';
 import { sendRegistrationOtp, verifyRegistrationOtp } from '../services/auth';
 import { getCommunities, getDistricts, getStates } from '../services/userFeatures';
 import { useAuth } from '../context/AuthContext';
+import {
+  DUPLICATE_EMAIL_MESSAGE,
+  mapRegistrationServerErrors,
+} from '../utils/registrationValidation';
 
 const STEPS = [
   { label: 'Personal Info', icon: <User size={16} /> },
@@ -25,6 +29,7 @@ export default function Register() {
   const [submitting, setSubmitting] = useState(false);
   const [profilePhoto, setProfilePhoto] = useState(null);
   const [errors, setErrors] = useState({});
+  const [statusMessage, setStatusMessage] = useState('');
 
   const [communityOptions, setCommunityOptions] = useState([]);
   const [states, setStates] = useState([]);
@@ -64,6 +69,7 @@ export default function Register() {
       [field]: '',
       form: '',
     }));
+    setStatusMessage('');
   };
 
   // Load communities and states independently so one failed request does not block the other.
@@ -202,12 +208,14 @@ export default function Register() {
     }
 
     setErrors({});
+    setStatusMessage('');
     setStep((current) => Math.min(current + 1, 3));
   };
 
   // Previous step
   const prevStep = () => {
     setErrors({});
+    setStatusMessage('');
     setStep((current) => Math.max(current - 1, 1));
   };
 
@@ -217,11 +225,13 @@ export default function Register() {
     const validationErrors = validateStep(3);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
+      setStatusMessage('');
       return;
     }
-    
+
     setSubmitting(true);
     setErrors({});
+    setStatusMessage('');
     try {
       const selectedCommunity = communityOptions.find(
         (community) => String(community.name) === form.community
@@ -241,7 +251,7 @@ export default function Register() {
           profilePhoto,
         });
         setOtpSent(true);
-        setErrors({ form: response.data?.message || 'OTP sent. Please check your email.' });
+        setStatusMessage(response.data?.message || 'OTP sent. Please check your email.');
         return;
       }
 
@@ -258,20 +268,13 @@ export default function Register() {
         setErrors({ form: 'Account created, but user information was not returned. Please sign in.' });
       }
     } catch (error) {
-      const serverErrors = error.response?.data?.errors;
-      if (serverErrors) {
-        const formattedErrors = {};
-        Object.entries(serverErrors).forEach(([field, messages]) => {
-          const frontendFieldMap = {
-            full_name: 'fullName', community_id: 'community',
-            profile_photo: 'profilePhoto', age_range: 'ageRange',
-          };
-          const frontendField = frontendFieldMap[field] || field;
-          formattedErrors[frontendField] = Array.isArray(messages) ? messages[0] : messages;
-        });
-        setErrors(formattedErrors);
-      } else {
-        setErrors({ form: error.response?.data?.message || 'Unable to process registration. Please try again.' });
+      const mapped = mapRegistrationServerErrors(error);
+      if (!otpSent) {
+        setOtpSent(false);
+      }
+      setErrors(mapped.errors);
+      if (mapped.targetStep) {
+        setStep(mapped.targetStep);
       }
     } finally {
       setSubmitting(false);
@@ -281,6 +284,7 @@ export default function Register() {
   const handleResendOtp = async () => {
     setSubmitting(true);
     setErrors({});
+    setStatusMessage('');
     try {
       const selectedCommunity = communityOptions.find((community) => String(community.name) === form.community);
       const response = await sendRegistrationOtp({
@@ -289,9 +293,13 @@ export default function Register() {
         profession: form.profession.trim(), language: form.language,
         communityId: selectedCommunity?.id || '', profilePhoto,
       });
-      setErrors({ form: response.data?.message || 'A new OTP has been sent.' });
+      setStatusMessage(response.data?.message || 'A new OTP has been sent.');
     } catch (error) {
-      setErrors({ form: error.response?.data?.message || 'Unable to resend OTP.' });
+      const mapped = mapRegistrationServerErrors(error);
+      setErrors(mapped.errors);
+      if (mapped.targetStep) {
+        setStep(mapped.targetStep);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -384,7 +392,11 @@ export default function Register() {
           </div>
 
           <form onSubmit={handleSubmit} noValidate>
-            {errors.form && <p role="status" className="rounded-lg bg-saffron-50 p-3 text-center text-xs text-navy-700">{errors.form}</p>}
+            {statusMessage && (
+              <p role="status" className="mb-5 rounded-lg bg-saffron-50 p-3 text-center text-xs text-navy-700">
+                {statusMessage}
+              </p>
+            )}
 
             {/* Hidden username for password manager accessibility */}
             <input
@@ -504,9 +516,17 @@ export default function Register() {
                   </div>
 
                   {errors.email && (
-                    <p className="text-red-500 text-xs mt-1">
-                      {errors.email}
-                    </p>
+                    <div role="alert" className="mt-1.5 text-xs text-red-600">
+                      <p>{errors.email}</p>
+                      {errors.email === DUPLICATE_EMAIL_MESSAGE && (
+                        <Link
+                          to="/login"
+                          className="mt-1 inline-flex items-center gap-1 font-semibold text-saffron-600 hover:text-saffron-700 underline"
+                        >
+                          Log in to your existing account <ArrowRight size={12} />
+                        </Link>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -524,11 +544,18 @@ export default function Register() {
                     id="profile-photo"
                     type="file"
                     accept="image/*"
-                    onChange={(event) =>
-                      setProfilePhoto(event.target.files?.[0] || null)
-                    }
-                    className="input-field text-sm"
+                    onChange={(event) => {
+                      setProfilePhoto(event.target.files?.[0] || null);
+                      setErrors((prev) => ({ ...prev, profilePhoto: '', form: '' }));
+                    }}
+                    className={`${inputCls('profilePhoto')} text-sm`}
                   />
+
+                  {errors.profilePhoto && (
+                    <p className="text-red-500 text-xs mt-1">
+                      {errors.profilePhoto}
+                    </p>
+                  )}
 
                   {profilePhoto && (
                     <p className="mt-1 text-xs text-navy-500">
@@ -655,7 +682,7 @@ export default function Register() {
                         update('profession', event.target.value)
                       }
                       placeholder="e.g. Teacher, Farmer, Engineer"
-                      className="input-field !pl-11"
+                      className={`${inputCls('community')} !pl-11`}
                     />
                   </div>
                 </div>
@@ -679,7 +706,7 @@ export default function Register() {
                       onChange={(event) =>
                         update('language', event.target.value)
                       }
-                      className="input-field !pl-11"
+                      className={`${inputCls('community')} !pl-11`}
                     >
                       <option value="">Select language</option>
 
@@ -719,7 +746,7 @@ export default function Register() {
                       onChange={(event) =>
                         update('community', event.target.value)
                       }
-                      className="input-field !pl-11"
+                      className={`${inputCls('community')} !pl-11`}
                     >
                       <option value="">Choose a community to join</option>
 

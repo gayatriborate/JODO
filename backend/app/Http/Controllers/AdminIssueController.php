@@ -6,6 +6,7 @@ use App\Models\CivicIssue;
 use App\Models\IssueUpdate;
 use App\Support\AdminPermissions;
 use App\Support\AdminScope;
+use App\Support\NotificationDispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -192,6 +193,14 @@ class AdminIssueController extends Controller
                 'changed' => $changed,
             ];
         });
+
+        if ($result['changed']) {
+            NotificationDispatcher::issueStatusUpdated(
+                $result['issue'],
+                $data['status'],
+                $request->user() instanceof \App\Models\Admin ? $request->user() : null
+            );
+        }
 
         return response()->json([
             'message' => $result['changed']

@@ -20,6 +20,12 @@ import {
   updateUserProfile,
   getCommunityPaymentHistory,
 } from '../services/userFeatures';
+import {
+  formatEventDateTime,
+  getEventPhase,
+  isPastEvent,
+  parseEventTimestamp,
+} from '../utils/eventDates';
 
 import {
   User,
@@ -81,6 +87,8 @@ export default function Dashboard() {
   const [saved, setSaved] = useState(false);
   const [joinedCommunities, setJoinedCommunities] = useState([]);
   const [paymentHistory, setPaymentHistory] = useState([]);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [referenceNow] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
@@ -125,6 +133,9 @@ export default function Dashboard() {
       })
       .catch((requestError) => {
         if (active) setPageError(requestError.response?.data?.message || 'Unable to load your dashboard data.');
+      })
+      .finally(() => {
+        if (active) setDashboardLoading(false);
       });
 
     return () => { active = false; };
@@ -164,13 +175,34 @@ export default function Dashboard() {
   );
 
 
-  const upcomingEvents = events
-    .filter((event) => new Date(event.starts_at) >= new Date())
-    .slice(0, 2);
   const registeredEventIds = useMemo(
     () => new Set(registeredEvents.map((event) => String(event.id))),
     [registeredEvents]
   );
+  const joinedCommunityIds = useMemo(
+    () => new Set(joinedCommunities.map((community) => String(community.id))),
+    [joinedCommunities]
+  );
+  const upcomingEvents = useMemo(() => {
+    return events
+      .filter((event) => {
+        if (isPastEvent(event, referenceNow)) return false;
+        if (!event.community?.id) return true;
+        return (
+          joinedCommunityIds.has(String(event.community.id)) ||
+          registeredEventIds.has(String(event.id))
+        );
+      })
+      .sort((a, b) => {
+        const phaseA = getEventPhase(a, referenceNow) === 'upcoming' ? 0 : 1;
+        const phaseB = getEventPhase(b, referenceNow) === 'upcoming' ? 0 : 1;
+        if (phaseA !== phaseB) return phaseA - phaseB;
+        const startA = parseEventTimestamp(a.starts_at) ?? Number.MAX_SAFE_INTEGER;
+        const startB = parseEventTimestamp(b.starts_at) ?? Number.MAX_SAFE_INTEGER;
+        return startA - startB;
+      })
+      .slice(0, 3);
+  }, [events, joinedCommunityIds, referenceNow, registeredEventIds]);
   const profileDistricts = districts;
   const userName = user?.name || '';
   const displayName = userName;
@@ -523,21 +555,39 @@ const handleLeave = async (communityId) => {
         <div className="grid lg:grid-cols-2 gap-8">
 
           <section>
-            <div className="mb-5">
-              <p className="text-saffron-600 text-xs font-bold tracking-widest uppercase mb-1">
-                Raise Your Voice
-              </p>
-              <h2 className={sectionTitle}>
-                <AlertTriangle className="w-6 h-6 text-saffron-500" />
-                People's Voice Submissions
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div>
+                <p className="text-saffron-600 text-xs font-bold tracking-widest uppercase mb-1">
+                  Raise Your Voice
+                </p>
+                <h2 className={sectionTitle}>
+                  <AlertTriangle className="w-6 h-6 text-saffron-500" />
+                  People's Voice Submissions
+                </h2>
+              </div>
+              <Link
+                to="/peoples-voice"
+                className="inline-flex items-center gap-1 text-sm font-bold text-saffron-700 hover:text-saffron-800"
+              >
+                View all <ArrowRight className="w-4 h-4" />
+              </Link>
             </div>
 
             <div className="space-y-4">
-              {myIssues.length === 0 ? (
-                <div className={cardStyle}>You have not submitted any issues.</div>
+              {dashboardLoading ? (
+                <div className={cardStyle}>Loading submissions...</div>
+              ) : myIssues.length === 0 ? (
+                <div className={cardStyle}>
+                  <p className="text-sm text-navy-600">You have not submitted any issues.</p>
+                  <Link
+                    to="/peoples-voice"
+                    className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-saffron-700 hover:text-saffron-800"
+                  >
+                    Submit a civic issue <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
               ) : myIssues.map((sub) => (
-                <div key={sub.id} className={cardStyle}>
+                <Link key={sub.id} to="/peoples-voice" className={`${cardStyle} block`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <h3 className="font-bold text-navy-900">
@@ -552,43 +602,89 @@ const handleLeave = async (communityId) => {
                         <span>{sub.suggestions_count || 0} suggestions</span>
                       </div>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-navy-300" />
+                    <ChevronRight className="w-5 h-5 shrink-0 text-navy-300" />
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           </section>
 
           <section>
-            <div className="mb-5">
-              <p className="text-saffron-600 text-xs font-bold tracking-widest uppercase mb-1">
-                Stay Connected
-              </p>
-              <h2 className={sectionTitle}>
-                <Calendar className="w-6 h-6 text-navy-600" />
-                Upcoming Events
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div>
+                <p className="text-saffron-600 text-xs font-bold tracking-widest uppercase mb-1">
+                  Stay Connected
+                </p>
+                <h2 className={sectionTitle}>
+                  <Calendar className="w-6 h-6 text-navy-600" />
+                  Upcoming Events
+                </h2>
+              </div>
+              <Link
+                to="/events"
+                className="inline-flex items-center gap-1 text-sm font-bold text-saffron-700 hover:text-saffron-800"
+              >
+                Explore Events <ArrowRight className="w-4 h-4" />
+              </Link>
             </div>
 
             <div className="space-y-4">
-              {upcomingEvents.length === 0 ? (
-                <div className={cardStyle}>No upcoming published events.</div>
-              ) : upcomingEvents.map((ev) => (
-                <div key={ev.id} className={cardStyle}>
-                  <h3 className="font-bold text-navy-900">{ev.title}</h3>
-                  <div className="flex flex-wrap gap-3 mt-4 text-xs text-navy-500">
-                    <span className="flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5" />
-                      {new Date(ev.starts_at).toLocaleString('en-IN')}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5" />
-                      {ev.registrations_count} registrations
-                    </span>
-                  </div>
-                  {ev.community?.name && <p className="mt-2 text-sm text-navy-500">{ev.community.name}</p>}
+              {dashboardLoading ? (
+                <div className={cardStyle}>Loading upcoming events...</div>
+              ) : upcomingEvents.length === 0 ? (
+                <div className={cardStyle}>
+                  <p className="text-sm text-navy-600">No upcoming published events match your communities right now.</p>
+                  <Link
+                    to="/events"
+                    className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-saffron-700 hover:text-saffron-800"
+                  >
+                    Browse all events <ArrowRight className="w-4 h-4" />
+                  </Link>
                 </div>
-              ))}
+              ) : upcomingEvents.map((ev) => {
+                const isRegistered = registeredEventIds.has(String(ev.id));
+                const phase = getEventPhase(ev, referenceNow);
+                return (
+                  <Link key={ev.id} to="/events" className={`${cardStyle} block`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="font-bold text-navy-900">{ev.title}</h3>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {phase === 'ongoing' && (
+                          <span className="inline-flex items-center rounded-full bg-saffron-100 px-2.5 py-1 text-xs font-bold text-saffron-800">
+                            Ongoing
+                          </span>
+                        )}
+                        {isRegistered && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-growth-50 px-2.5 py-1 text-xs font-bold text-growth-700">
+                            <CheckCircle className="w-3.5 h-3.5" />
+                            Registered
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-2 mt-3 text-xs text-navy-500">
+                      <span className="flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {formatEventDateTime(ev.starts_at)}
+                        {ev.ends_at ? ` – ${formatEventDateTime(ev.ends_at)}` : ''}
+                      </span>
+                      {ev.venue && (
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5" />
+                          {ev.venue}
+                        </span>
+                      )}
+                      <span className="flex items-center gap-1">
+                        <Users className="w-3.5 h-3.5" />
+                        {ev.registrations_count ?? 0} registrations
+                      </span>
+                    </div>
+                    {ev.community?.name && (
+                      <p className="mt-2 text-sm text-navy-500">{ev.community.name}</p>
+                    )}
+                  </Link>
+                );
+              })}
             </div>
 
             <h3 className="font-bold text-navy-900 mt-8 mb-4">
@@ -596,18 +692,36 @@ const handleLeave = async (communityId) => {
             </h3>
 
             <div className="space-y-3">
-              {registeredEvents.length === 0 ? (
+              {dashboardLoading ? (
+                <div className="rounded-2xl bg-white border border-navy-100 p-5 text-sm text-navy-500">
+                  Loading registered events...
+                </div>
+              ) : registeredEvents.length === 0 ? (
                 <div className="rounded-2xl bg-white border border-navy-100 p-5 text-sm text-navy-500">
                   You have not registered for an event yet.
                 </div>
               ) : (
                 registeredEvents.map((event) => (
-                  <div key={event.id} className="rounded-2xl border border-growth-200 bg-growth-50/50 p-5">
-                    <p className="font-bold text-navy-900">{event.title}</p>
-                    <p className="mt-2 text-xs text-navy-500">
-                      {new Date(event.starts_at).toLocaleString('en-IN')}
-                    </p>
-                  </div>
+                  <Link
+                    key={event.id}
+                    to="/events"
+                    className="block rounded-2xl border border-growth-200 bg-growth-50/50 p-5 transition-colors hover:bg-growth-50"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="font-bold text-navy-900">{event.title}</p>
+                      <ChevronRight className="w-4 h-4 shrink-0 text-navy-400" />
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-navy-500">
+                      <span>
+                        {new Date(event.starts_at).toLocaleString('en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </span>
+                      {event.venue && <span>{event.venue}</span>}
+                      {event.community?.name && <span>{event.community.name}</span>}
+                    </div>
+                  </Link>
                 ))
               )}
             </div>
@@ -703,23 +817,6 @@ const handleLeave = async (communityId) => {
                 )}
               </button>
             ))}
-          </div>
-        </section>
-
-        {/* Recent Activities */}
-        <section>
-          <div className="mb-5">
-            <p className="text-saffron-600 text-xs font-bold tracking-widest uppercase mb-1">
-              Your Journey
-            </p>
-            <h2 className={sectionTitle}>
-              <Activity className="w-6 h-6 text-navy-600" />
-              Recent Activities
-            </h2>
-          </div>
-
-          <div className="rounded-2xl border border-navy-100 bg-white p-6 sm:p-8 shadow-sm text-sm text-navy-500">
-            Activity history is not currently recorded by the backend.
           </div>
         </section>
 

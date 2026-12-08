@@ -348,6 +348,10 @@ export async function updateAdminAccountStatus(id, status) {
   );
 }
 
+export async function deleteAdminAccount(id) {
+  return api.delete(`/api/admin/admins/${id}`, adminRequestOptions());
+}
+
 export async function changeAdminPassword(currentPassword, password) {
   return api.post(
     '/api/admin/change-password',
@@ -509,6 +513,33 @@ export async function deleteAdminCommunityAnnouncement(
 ) {
   return api.delete(
     `/api/admin/communities/${communityId}/announcements/${announcementId}`,
+    adminRequestOptions()
+  );
+}
+
+// ========================================
+// ADMIN NOTIFICATIONS APIs
+// ========================================
+
+export async function getAdminNotifications(params = {}) {
+  return api.get('/api/admin/notifications', {
+    ...adminRequestOptions(),
+    params,
+  });
+}
+
+export async function markAdminNotificationRead(notificationId) {
+  return api.patch(
+    `/api/admin/notifications/${notificationId}/read`,
+    {},
+    adminRequestOptions()
+  );
+}
+
+export async function markAllAdminNotificationsRead() {
+  return api.patch(
+    '/api/admin/notifications/read-all',
+    {},
     adminRequestOptions()
   );
 }

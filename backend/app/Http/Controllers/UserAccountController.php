@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,12 @@ class UserAccountController extends Controller
 
             $profile->fill($profileFields)->save();
         });
+
+        NotificationDispatcher::userAccountUpdated(
+            $user->fresh(),
+            'Profile Updated',
+            'Your account profile details were updated successfully.'
+        );
 
         return response()->json(['message' => 'Profile updated successfully.']);
     }

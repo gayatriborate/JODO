@@ -6,6 +6,7 @@ use App\Models\CivicIssue;
 use App\Models\IssueUpdate;
 use App\Models\State;
 use App\Models\Suggestion;
+use App\Support\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -135,6 +136,8 @@ class UserIssueController extends Controller
             return $issue;
         });
 
+        NotificationDispatcher::issueSubmitted($issue);
+
         return response()->json([
             'message' => 'Issue submitted successfully.',
             'issue' => $this->issuePayload($issue, true),
@@ -157,6 +160,8 @@ class UserIssueController extends Controller
             'is_anonymous' => $data['is_anonymous'] ?? false,
         ]);
         $suggestion->save();
+
+        NotificationDispatcher::issueSuggestionAdded($issue, $request->user());
 
         return response()->json([
             'message' => 'Suggestion submitted successfully.',

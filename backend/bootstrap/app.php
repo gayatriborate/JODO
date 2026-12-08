@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 
 use App\Http\Middleware\EnsureAdminIsActive;
 use App\Http\Middleware\EnsureAdminHasPermission;
@@ -48,6 +49,24 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->json([
                     'message' => 'Unauthenticated.',
                 ], 401);
+            }
+        });
+
+        $exceptions->render(function (
+            PostTooLargeException $e,
+            $request
+        ) {
+            if ($request->is('api/*')) {
+                $message = str_contains($request->path(), 'announcements')
+                    ? 'Image size exceeds 5 MB. Please upload a smaller image.'
+                    : 'Uploaded file is too large. Please upload a smaller file.';
+
+                return response()->json([
+                    'message' => $message,
+                    'errors' => [
+                        'image' => [$message],
+                    ],
+                ], 413);
             }
         });
 

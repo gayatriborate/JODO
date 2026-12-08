@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\AdminPermissions;
 use App\Support\AdminScope;
+use App\Support\NotificationDispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -131,6 +132,13 @@ class AdminUserController extends Controller
         $user->save();
         $user->load(['role:id,name,slug', 'profile.state:id,name', 'profile.district:id,name']);
 
+        NotificationDispatcher::userAccountUpdated(
+            $user,
+            'Account Status Updated',
+            sprintf('Your account status was updated to %s.', $data['status']),
+            $request->user() instanceof Admin ? $request->user() : null
+        );
+
         return response()->json([
             'message' => 'User status updated successfully.',
             'data' => $this->userPayload($user),
@@ -157,6 +165,15 @@ class AdminUserController extends Controller
             $user->admin_verified_at = null;
         }
         $user->save();
+
+        NotificationDispatcher::userAccountUpdated(
+            $user,
+            $verified ? 'Account Verified' : 'Account Verification Removed',
+            $verified
+                ? 'Your citizen account has been verified by an administrator.'
+                : 'Administrator verification was removed from your account.',
+            $request->user() instanceof Admin ? $request->user() : null
+        );
 
         return response()->json([
             'message' => $verified
@@ -236,6 +253,13 @@ class AdminUserController extends Controller
         });
 
         $user->load(['role:id,name,slug', 'profile.state:id,name', 'profile.district:id,name']);
+
+        NotificationDispatcher::userAccountUpdated(
+            $user,
+            'Account Details Updated',
+            'Your account details were updated by an administrator.',
+            $request->user() instanceof Admin ? $request->user() : null
+        );
 
         return response()->json([
             'message' => 'User details updated successfully.',

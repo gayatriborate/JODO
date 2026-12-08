@@ -496,6 +496,181 @@ class AdminDashboardTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_every_administrator_login_me_dashboard_and_management_list_returns_exact_dynamic_scope(): void
+    {
+        $gujarat = State::create(['name' => 'Gujarat']);
+        $maharashtra = State::create(['name' => 'Maharashtra']);
+        $pune = District::create(['state_id' => $maharashtra->id, 'name' => 'Pune']);
+        $nashik = District::create(['state_id' => $maharashtra->id, 'name' => 'Nashik']);
+        $puneCommunity = Community::create([
+            'name' => 'Shivajinagar Circle',
+            'slug' => 'shivajinagar-circle',
+            'status' => 'active',
+            'state_id' => $maharashtra->id,
+            'district_id' => $pune->id,
+        ]);
+
+        $accounts = [
+            [
+                'role' => 'super-admin',
+                'email' => 'super-scope@example.test',
+                'expected' => 'Platform-wide Access',
+                'assigned' => true,
+            ],
+            [
+                'role' => 'national-administrator',
+                'email' => 'national-scope@example.test',
+                'expected' => 'National Scope: India',
+                'assigned' => true,
+            ],
+            [
+                'role' => 'state-administrator',
+                'email' => 'gujarat-state@example.test',
+                'state_id' => $gujarat->id,
+                'expected' => 'State Scope: Gujarat, India',
+                'assigned' => true,
+            ],
+            [
+                'role' => 'state-administrator',
+                'email' => 'maharashtra-state@example.test',
+                'state_id' => $maharashtra->id,
+                'expected' => 'State Scope: Maharashtra, India',
+                'assigned' => true,
+            ],
+            [
+                'role' => 'district-administrator',
+                'email' => 'pune-district@example.test',
+                'state_id' => $maharashtra->id,
+                'district_id' => $pune->id,
+                'expected' => 'District Scope: Pune, Maharashtra, India',
+                'assigned' => true,
+            ],
+            [
+                'role' => 'district-administrator',
+                'email' => 'nashik-district@example.test',
+                'state_id' => $maharashtra->id,
+                'district_id' => $nashik->id,
+                'expected' => 'District Scope: Nashik, Maharashtra, India',
+                'assigned' => true,
+            ],
+            [
+                'role' => 'community-coordinator',
+                'email' => 'pune-coord@example.test',
+                'state_id' => $maharashtra->id,
+                'district_id' => $pune->id,
+                'community_id' => $puneCommunity->id,
+                'expected' => 'Community Scope: Shivajinagar Circle, Pune, Maharashtra, India',
+                'assigned' => true,
+            ],
+            [
+                'role' => 'state-administrator',
+                'email' => 'unassigned-state@example.test',
+                'expected' => 'Scope not assigned',
+                'assigned' => false,
+            ],
+            [
+                'role' => 'district-administrator',
+                'email' => 'unassigned-district@example.test',
+                'expected' => 'Scope not assigned',
+                'assigned' => false,
+            ],
+        ];
+
+        $createdAdmins = [];
+        foreach ($accounts as $idx => $spec) {
+            $admin = Admin::create([
+                'name' => 'Admin ' . ($idx + 1),
+                'email' => $spec['email'],
+                'username' => 'scope_admin_' . ($idx + 1),
+                'password' => 'StrongPass123!',
+                'role_id' => Role::where('slug', $spec['role'])->value('id'),
+                'state_id' => $spec['state_id'] ?? null,
+                'district_id' => $spec['district_id'] ?? null,
+                'community_id' => $spec['community_id'] ?? null,
+                'status' => 'active',
+                'must_change_password' => false,
+                'password_changed_at' => now(),
+            ]);
+            $createdAdmins[$spec['email']] = $admin;
+
+            // Verify immediate login payload
+            $loginRes = $this->postJson('/api/admin/login', [
+                'identifier' => $spec['email'],
+                'password' => 'StrongPass123!',
+            ])->assertOk()
+                ->assertJsonPath('admin.assigned_scope.label', $spec['expected'])
+                ->assertJsonPath('admin.assigned_scope.assigned', $spec['assigned']);
+
+            $token = $loginRes->json('token');
+            $this->app['auth']->forgetGuards();
+
+            // Verify /api/admin/me on refresh
+            $this->withToken($token)
+                ->getJson('/api/admin/me')
+                ->assertOk()
+                ->assertJsonPath('admin.assigned_scope.label', $spec['expected'])
+                ->assertJsonPath('admin.assigned_scope.assigned', $spec['assigned']);
+
+            // Verify /api/admin/dashboard displays only own scope
+            $this->withToken($token)
+                ->getJson('/api/admin/dashboard')
+                ->assertOk()
+                ->assertJsonPath('data.assigned_scope.label', $spec['expected'])
+                ->assertJsonPath('data.assigned_scope.assigned', $spec['assigned']);
+
+            $this->app['auth']->forgetGuards();
+        }
+
+        // Verify Administrator Management table (/api/admin/admins) excludes logged-in superAdmin and carries assigned_scope for others
+        $this->app['auth']->forgetGuards();
+        $superAdmin = $createdAdmins['super-scope@example.test'];
+        $listRes = $this->actingAs($superAdmin, 'sanctum')
+            ->getJson('/api/admin/admins')
+            ->assertOk();
+
+        $byEmail = collect($listRes->json('data'))->keyBy('email');
+        $this->assertFalse($byEmail->has('super-scope@example.test'));
+        foreach ($accounts as $spec) {
+            if ($spec['email'] === 'super-scope@example.test') {
+                continue;
+            }
+            $this->assertSame(
+                $spec['expected'],
+                $byEmail[$spec['email']]['assigned_scope']['label'] ?? null
+            );
+            $this->assertSame(
+                $spec['assigned'],
+                $byEmail[$spec['email']]['assigned_scope']['assigned'] ?? null
+            );
+        }
+
+        // Verify Gujarat State Admin excludes self and sees only Gujarat child admins, not Maharashtra/Pune/Nashik
+        $ahmedabad = District::create(['state_id' => $gujarat->id, 'name' => 'Ahmedabad']);
+        Admin::create([
+            'name' => 'Ahmedabad District Admin',
+            'email' => 'ahmedabad-district@example.test',
+            'username' => 'ahmedabad_district_admin',
+            'password' => 'StrongPass123!',
+            'role_id' => Role::where('slug', 'district-administrator')->value('id'),
+            'state_id' => $gujarat->id,
+            'district_id' => $ahmedabad->id,
+            'status' => 'active',
+            'must_change_password' => false,
+            'password_changed_at' => now(),
+        ]);
+
+        $this->app['auth']->forgetGuards();
+        $gujaratList = $this->actingAs($createdAdmins['gujarat-state@example.test'], 'sanctum')
+            ->getJson('/api/admin/admins')
+            ->assertOk();
+        $gujaratEmails = collect($gujaratList->json('data'))->pluck('email')->all();
+        $this->assertNotContains('gujarat-state@example.test', $gujaratEmails);
+        $this->assertContains('ahmedabad-district@example.test', $gujaratEmails);
+        $this->assertNotContains('maharashtra-state@example.test', $gujaratEmails);
+        $this->assertNotContains('pune-district@example.test', $gujaratEmails);
+        $this->assertNotContains('nashik-district@example.test', $gujaratEmails);
+    }
+
     private function createUser(
         int $roleId,
         string $email,
@@ -516,5 +691,85 @@ class AdminDashboardTest extends TestCase
         }
 
         return $user;
+    }
+
+    public function test_super_admin_dashboard_formats_recent_activities_and_excludes_technical_events(): void
+    {
+        $superAdmin = Admin::create([
+            'name' => 'Asha Patel',
+            'email' => 'asha-super@example.test',
+            'username' => 'asha_super',
+            'password' => 'StrongPass123!',
+            'role_id' => Role::where('slug', 'super-admin')->value('id'),
+            'status' => 'active',
+            'must_change_password' => false,
+            'password_changed_at' => now(),
+        ]);
+
+        DB::table('audit_logs')->insert([
+            [
+                'admin_id' => $superAdmin->id,
+                'user_id' => null,
+                'action' => 'POST api/admin/logout',
+                'entity_type' => 'admin_action',
+                'entity_id' => null,
+                'created_at' => now()->subMinutes(1),
+                'updated_at' => now()->subMinutes(1),
+            ],
+            [
+                'admin_id' => $superAdmin->id,
+                'user_id' => null,
+                'action' => 'PATCH api/admin/notifications/{notification}/read',
+                'entity_type' => 'admin_action',
+                'entity_id' => null,
+                'created_at' => now()->subMinutes(2),
+                'updated_at' => now()->subMinutes(2),
+            ],
+            [
+                'admin_id' => $superAdmin->id,
+                'user_id' => null,
+                'action' => 'PATCH api/admin/users/{user}/status',
+                'entity_type' => 'admin_action',
+                'entity_id' => null,
+                'created_at' => now()->subMinutes(3),
+                'updated_at' => now()->subMinutes(3),
+            ],
+            [
+                'admin_id' => $superAdmin->id,
+                'user_id' => null,
+                'action' => 'DELETE api/admin/admins/{admin}',
+                'entity_type' => 'admin_action',
+                'entity_id' => null,
+                'created_at' => now()->subMinutes(4),
+                'updated_at' => now()->subMinutes(4),
+            ],
+            [
+                'admin_id' => $superAdmin->id,
+                'user_id' => null,
+                'action' => 'PUT api/admin/settings',
+                'entity_type' => 'admin_action',
+                'entity_id' => null,
+                'created_at' => now()->subMinutes(5),
+                'updated_at' => now()->subMinutes(5),
+            ],
+        ]);
+
+        $response = $this->actingAs($superAdmin, 'sanctum')
+            ->getJson('/api/admin/dashboard')
+            ->assertOk()
+            ->assertJsonCount(3, 'data.recent_activities')
+            ->assertJsonPath('data.recent_activities.0.action', 'Updated citizen account status')
+            ->assertJsonPath('data.recent_activities.0.actor_name', 'Asha Patel')
+            ->assertJsonPath('data.recent_activities.1.action', 'Deleted administrator account')
+            ->assertJsonPath('data.recent_activities.2.action', 'Updated platform settings');
+
+        $actions = collect($response->json('data.recent_activities'))->pluck('action')->all();
+        $this->assertNotContains('POST api/admin/logout', $actions);
+        $this->assertNotContains('PATCH api/admin/notifications/{notification}/read', $actions);
+        $this->assertNotEmpty($response->json('data.recent_activities.0.created_at'));
+
+        // Technical audit logs remain preserved in the database
+        $this->assertDatabaseHas('audit_logs', ['action' => 'POST api/admin/logout']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'PATCH api/admin/notifications/{notification}/read']);
     }
 }

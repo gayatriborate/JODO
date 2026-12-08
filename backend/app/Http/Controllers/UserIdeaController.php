@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Article;
 use App\Models\User;
+use App\Support\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -61,6 +62,8 @@ class UserIdeaController extends Controller
             'status' => 'submitted',
             'author_id' => $user->id,
         ]);
+
+        NotificationDispatcher::ideaSubmitted($article);
 
         return response()->json([
             'message' => 'Your idea was submitted for review.',

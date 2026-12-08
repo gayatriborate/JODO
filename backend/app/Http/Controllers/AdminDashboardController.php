@@ -17,8 +17,10 @@ use App\Models\Article;
 use App\Models\CommunityJoinPayment;
 use App\Support\AdminScope;
 use App\Support\AdminPermissions;
+use App\Support\AuditActivityFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class AdminDashboardController extends Controller
@@ -129,7 +131,9 @@ class AdminDashboardController extends Controller
         $activitiesQuery = DB::table('audit_logs')
             ->leftJoin('users', 'users.id', '=', 'audit_logs.user_id')
             ->leftJoin('admins', 'admins.id', '=', 'audit_logs.admin_id')
+            ->whereNotIn('audit_logs.action', AuditActivityFormatter::excludedActions())
             ->orderByDesc('audit_logs.created_at')
+            ->orderByDesc('audit_logs.id')
             ->limit(8);
 
         if (! $isPlatformAdmin && AdminPermissions::allows($role, AdminPermissions::USERS_MANAGE)) {
@@ -148,10 +152,22 @@ class AdminDashboardController extends Controller
                 'audit_logs.entity_id',
                 'audit_logs.created_at',
                 DB::raw('COALESCE(admins.name, users.name) as actor_name'),
-            ]);
+            ])
+            ->map(fn ($activity): array => [
+                'id' => $activity->id,
+                'action' => AuditActivityFormatter::describe((string) $activity->action),
+                'entity_type' => $activity->entity_type,
+                'entity_id' => $activity->entity_id,
+                'actor_name' => $activity->actor_name,
+                'created_at' => $activity->created_at
+                    ? Carbon::parse($activity->created_at, config('app.timezone', 'UTC'))->toISOString()
+                    : null,
+            ])
+            ->values();
 
         return response()->json([
             'data' => [
+                'assigned_scope' => AdminScope::describe($admin),
                 'statistics' => $statistics,
                 'recent_registrations' => $recentRegistrations,
                 'recent_activities' => $recentActivities,

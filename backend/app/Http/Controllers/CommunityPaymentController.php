@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\CommunityMember;
 use App\Models\CommunityJoinHistory;
 use App\Models\SystemSetting;
+use App\Support\NotificationDispatcher;
 use Illuminate\Support\Facades\Storage;
 
 class CommunityPaymentController extends Controller
@@ -172,6 +173,8 @@ class CommunityPaymentController extends Controller
             Storage::disk('local')->delete($path);
             throw $e;
         }
+
+        NotificationDispatcher::communityPaymentSubmitted($payment);
 
         return response()->json([
             'message' => 'Payment screenshot submitted successfully. Waiting for admin approval.',
@@ -430,11 +433,19 @@ public function approvePayment(
     $lockedPayment = CommunityJoinPayment::find($payment->id);
     $citizen = $lockedPayment?->user;
     $settings = SystemSetting::first();
-    if ($citizen && $settings?->user_notifications) {
+    if ($citizen && (!$settings || $settings->user_notifications)) {
         $citizen->notify(new \App\Notifications\PaymentStatusNotification(
             $lockedPayment,
             'approved'
         ));
+    }
+
+    if ($lockedPayment) {
+        NotificationDispatcher::communityPaymentReviewed(
+            $lockedPayment,
+            'approved',
+            $request->user() instanceof Admin ? $request->user() : null
+        );
     }
 
     return response()->json([
@@ -491,11 +502,19 @@ public function approvePayment(
         $lockedPayment = CommunityJoinPayment::find($payment->id);
         $citizen = $lockedPayment?->user;
         $settings = SystemSetting::first();
-        if ($citizen && $settings?->user_notifications) {
+        if ($citizen && (!$settings || $settings->user_notifications)) {
             $citizen->notify(new \App\Notifications\PaymentStatusNotification(
                 $lockedPayment,
                 'rejected'
             ));
+        }
+
+        if ($lockedPayment) {
+            NotificationDispatcher::communityPaymentReviewed(
+                $lockedPayment,
+                'rejected',
+                $request->user() instanceof Admin ? $request->user() : null
+            );
         }
 
         return response()->json([

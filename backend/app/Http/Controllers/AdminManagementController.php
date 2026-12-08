@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Support\AdminPermissions;
 use App\Support\AdminScope;
 use App\Support\AdminRoleHierarchy;
+use App\Support\NotificationDispatcher;
 use App\Models\State;
 use App\Models\District;
 use App\Models\Community;
@@ -33,11 +34,17 @@ class AdminManagementController extends Controller
 
         $query = Admin::with([
             'role:id,name,slug',
-            'state',
-            'district',
-            'community',
+            'state:id,name',
+            'district:id,name,state_id',
+            'district.state:id,name',
+            'community:id,name,state_id,district_id',
+            'community.state:id,name',
+            'community.district:id,name,state_id',
+            'community.district.state:id,name',
             'creator:id,name',
-        ])->latest();
+        ])
+            ->whereKeyNot($currentAdmin->id)
+            ->latest();
 
         // Geographic visibility
         switch ($currentAdmin->role?->slug) {
@@ -95,6 +102,11 @@ class AdminManagementController extends Controller
         }
 
         $paginator = $query->paginate(20);
+        $paginator->getCollection()->transform(function (Admin $record): Admin {
+            $record->setAttribute('assigned_scope', AdminScope::describe($record));
+            return $record;
+        });
+
         return response()->json([
             ...$paginator->toArray(),
             'roles' => Role::query()
@@ -261,14 +273,13 @@ if ($creator->role?->slug === 'district-administrator') {
         'created_by_admin_id' => $creator->id,
     ]);
 
+    NotificationDispatcher::adminChanged($admin, 'created', $creator);
+
+    $admin->setAttribute('assigned_scope', AdminScope::describe($admin));
+
     $response = [
         'message' => 'Admin account created successfully.',
-        'admin' => $admin->load([
-            'role:id,name,slug',
-            'state',
-            'district',
-            'community',
-        ]),
+        'admin' => $admin,
     ];
 
     if ($temporaryPassword !== null) {
@@ -286,19 +297,22 @@ if ($creator->role?->slug === 'district-administrator') {
             return response()->json(['message' => 'Admin authentication required.'], 403);
         }
 
+        if ((int) $currentAdmin->id === (int) $admin->id) {
+            return response()->json([
+                'message' => 'You cannot manage your own administrator account through this endpoint.',
+            ], 403);
+        }
+
         $denied = $this->canViewOrManage($currentAdmin, $admin);
         if ($denied) {
             return $denied;
         }
 
+        $admin->setAttribute('assigned_scope', AdminScope::describe($admin));
+        $admin->load('creator:id,name');
+
         return response()->json([
-            'admin' => $admin->load([
-                'role:id,name,slug',
-                'state:id,name',
-                'district:id,name',
-                'community:id,name',
-                'creator:id,name',
-            ]),
+            'admin' => $admin,
         ]);
     }
 
@@ -307,6 +321,12 @@ if ($creator->role?->slug === 'district-administrator') {
         $currentAdmin = $request->user();
         if (!$currentAdmin instanceof Admin) {
             return response()->json(['message' => 'Admin authentication required.'], 403);
+        }
+
+        if ((int) $currentAdmin->id === (int) $admin->id) {
+            return response()->json([
+                'message' => 'You cannot edit your own administrator account here.',
+            ], 403);
         }
 
         $denied = $this->canViewOrManage($currentAdmin, $admin);
@@ -391,14 +411,14 @@ if ($creator->role?->slug === 'district-administrator') {
 
         $admin->fill($validated)->save();
 
+        $freshAdmin = $admin->fresh();
+        $freshAdmin->setAttribute('assigned_scope', AdminScope::describe($freshAdmin));
+
+        NotificationDispatcher::adminChanged($freshAdmin, 'updated', $currentAdmin);
+
         return response()->json([
             'message' => 'Admin details updated successfully.',
-            'admin' => $admin->fresh()->load([
-                'role:id,name,slug',
-                'state:id,name',
-                'district:id,name',
-                'community:id,name',
-            ]),
+            'admin' => $freshAdmin,
         ]);
     }
 
@@ -481,9 +501,82 @@ if ($creator->role?->slug === 'district-administrator') {
             $admin->tokens()->delete();
         }
 
+        NotificationDispatcher::adminChanged(
+            $admin->fresh(),
+            $validated['status'] === 'active' ? 'activated' : 'deactivated',
+            $currentAdmin
+        );
+
+        $freshAdmin = $admin->fresh();
+        $freshAdmin->setAttribute('assigned_scope', AdminScope::describe($freshAdmin));
+
         return response()->json([
             'message' => 'Admin status updated successfully.',
-            'admin' => $admin->fresh()->load('role:id,name,slug'),
+            'admin' => $freshAdmin,
+        ]);
+    }
+
+    /**
+     * Safely delete an authorized administrator account while preserving audit logs and related records.
+     */
+    public function destroy(Request $request, Admin $admin)
+    {
+        $currentAdmin = $request->user();
+
+        if (! $currentAdmin instanceof Admin) {
+            return response()->json([
+                'message' => 'Admin authentication required.',
+            ], 403);
+        }
+
+        if ((int) $currentAdmin->id === (int) $admin->id) {
+            return response()->json([
+                'message' => 'You cannot delete your own administrator account.',
+            ], 422);
+        }
+
+        $admin->loadMissing('role:id,name,slug');
+
+        if ($admin->role?->slug === 'super-admin') {
+            return response()->json([
+                'message' => 'The primary Super Admin account cannot be deleted.',
+            ], 403);
+        }
+
+        $denied = $this->canViewOrManage($currentAdmin, $admin);
+        if ($denied) {
+            return $denied;
+        }
+
+        if (! AdminRoleHierarchy::canCreate($currentAdmin->role?->slug, (string) $admin->role?->slug)) {
+            return response()->json([
+                'message' => 'Your role cannot delete an account with this administrator role.',
+            ], 403);
+        }
+
+        $deletedSnapshot = clone $admin;
+
+        DB::transaction(function () use ($admin): void {
+            $admin->tokens()->delete();
+            $admin->notifications()->delete();
+
+            // Preserve historical audit logs and platform content owned/reviewed by this admin.
+            DB::table('audit_logs')->where('admin_id', $admin->id)->update(['admin_id' => null]);
+            Admin::where('created_by_admin_id', $admin->id)->update(['created_by_admin_id' => null]);
+            DB::table('events')->where('created_by_admin_id', $admin->id)->update(['created_by_admin_id' => null]);
+            DB::table('articles')->where('reviewed_by_admin_id', $admin->id)->update(['reviewed_by_admin_id' => null]);
+            DB::table('community_join_payments')->where('reviewed_by_admin_id', $admin->id)->update(['reviewed_by_admin_id' => null]);
+            DB::table('community_payment_settings')->where('updated_by_admin_id', $admin->id)->update(['updated_by_admin_id' => null]);
+            DB::table('system_settings')->where('updated_by_admin_id', $admin->id)->update(['updated_by_admin_id' => null]);
+            DB::table('website_pages')->where('updated_by_admin_id', $admin->id)->update(['updated_by_admin_id' => null]);
+
+            $admin->delete();
+        });
+
+        NotificationDispatcher::adminChanged($deletedSnapshot, 'deleted', $currentAdmin);
+
+        return response()->json([
+            'message' => 'Administrator deleted successfully.',
         ]);
     }
 

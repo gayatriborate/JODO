@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\Admin;
 use App\Models\SystemSetting;
 use App\Support\AdminPermissions;
+use App\Support\NotificationDispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -197,6 +198,11 @@ class AdminContentController extends Controller
                 $article->published_at = now();
             }
             $article->save();
+            NotificationDispatcher::contentStatusUpdated(
+                $article,
+                $data['status'],
+                $request->user() instanceof Admin ? $request->user() : null
+            );
         }
         $article->load('author:id,name,email');
 

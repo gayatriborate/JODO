@@ -28,22 +28,23 @@ import {
   registerForEvent,
   resolveMediaUrl,
 } from '../services/userFeatures';
+import {
+  formatEventDate,
+  formatEventDateTime,
+  formatEventTime,
+  getEventPhase,
+  isPastEvent,
+  isUpcomingEvent,
+  parseEventTimestamp,
+} from '../utils/eventDates';
 import eventCover from '../assets/event-cover.svg';
 
 function formatDate(dateStr) {
-  return new Date(dateStr).toLocaleDateString('en-IN', {
-    weekday: 'short',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  return formatEventDate(dateStr);
 }
 
 function formatTime(dateStr) {
-  return new Date(dateStr).toLocaleTimeString('en-IN', {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatEventTime(dateStr);
 }
 
 export default function Events() {
@@ -118,28 +119,60 @@ export default function Events() {
     }
   };
 
-  const [today] = useState(() => new Date().toLocaleDateString('en-CA'));
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 60000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  const matchesSearchAndCommunity = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return (event) => {
+      const matchesCommunity =
+        selectedCommunity === 'All' || String(event.community?.id) === selectedCommunity;
+      const matchesSearch = !needle ||
+        `${event.title || ''} ${event.community?.name || ''} ${event.description || ''} ${event.venue || ''}`
+          .toLowerCase()
+          .includes(needle);
+      return matchesCommunity && matchesSearch;
+    };
+  }, [search, selectedCommunity]);
 
   const filtered = useMemo(() => {
-    return events.filter((e) => {
-      const eventDate = new Date(e.starts_at).toLocaleDateString('en-CA');
-      const matchesCommunity =
-        selectedCommunity === 'All' || String(e.community?.id) === selectedCommunity;
-      const matchesSearch = `${e.title} ${e.community?.name || ''} ${e.description || ''}`
-        .toLowerCase()
-        .includes(search.trim().toLowerCase());
+    return events
+      .filter((event) => {
+        if (!matchesSearchAndCommunity(event)) return false;
+        const past = isPastEvent(event, nowMs);
+        return activePeriod === 'Upcoming' ? !past : past;
+      })
+      .sort((a, b) => {
+        if (activePeriod === 'Past') {
+          const endA = parseEventTimestamp(a.ends_at) ?? parseEventTimestamp(a.starts_at) ?? 0;
+          const endB = parseEventTimestamp(b.ends_at) ?? parseEventTimestamp(b.starts_at) ?? 0;
+          return endB - endA;
+        }
+        const phaseA = getEventPhase(a, nowMs) === 'upcoming' ? 0 : 1;
+        const phaseB = getEventPhase(b, nowMs) === 'upcoming' ? 0 : 1;
+        if (phaseA !== phaseB) return phaseA - phaseB;
+        const startA = parseEventTimestamp(a.starts_at) ?? Number.MAX_SAFE_INTEGER;
+        const startB = parseEventTimestamp(b.starts_at) ?? Number.MAX_SAFE_INTEGER;
+        return startA - startB;
+      });
+  }, [activePeriod, events, matchesSearchAndCommunity, nowMs]);
 
-      const matchesPeriod =
-        activePeriod === 'Upcoming' ? eventDate >= today : eventDate < today;
-
-      return matchesCommunity && matchesSearch && matchesPeriod;
-    });
-  }, [activePeriod, events, search, selectedCommunity, today]);
-
-  const featured = useMemo(
-    () => filtered.slice(0, 2),
-    [filtered]
-  );
+  const featured = useMemo(() => {
+    return events
+      .filter((event) => matchesSearchAndCommunity(event) && isUpcomingEvent(event, nowMs))
+      .sort((a, b) => {
+        const startA = parseEventTimestamp(a.starts_at) ?? Number.MAX_SAFE_INTEGER;
+        const startB = parseEventTimestamp(b.starts_at) ?? Number.MAX_SAFE_INTEGER;
+        return startA - startB;
+      })
+      .slice(0, 2);
+  }, [events, matchesSearchAndCommunity, nowMs]);
 
   const communities = useMemo(
     () => [...new Map(events.filter((event) => event.community)
@@ -274,7 +307,7 @@ export default function Events() {
       </section>
 
       {/* ================= FEATURED EVENTS ================= */}
-      {featured.length > 0 && (
+      {!loading && (
         <section className="px-4 sm:px-6 lg:px-8 pt-14 pb-10">
           <div className="container-custom">
 
@@ -294,7 +327,7 @@ export default function Events() {
                 </h2>
 
                 <p className="text-navy-500 mt-1 text-sm">
-                  The next published events from the database.
+                  The nearest upcoming published events from the database.
                 </p>
               </div>
 
@@ -305,7 +338,11 @@ export default function Events() {
 
             </div>
 
-            {/* Featured Cards */}
+            {featured.length === 0 ? (
+              <div className="rounded-2xl border border-navy-100 bg-white p-6 text-center text-sm text-navy-500 shadow-sm">
+                No upcoming events scheduled right now.
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
               {featured.map((event) => {
@@ -365,7 +402,10 @@ export default function Events() {
 
                         <div className="flex items-start gap-2">
                           <Clock className="w-4 h-4 text-orange-500 mt-0.5 shrink-0" />
-                          <span>{formatTime(event.starts_at)}</span>
+                          <span>
+                            {formatTime(event.starts_at)}
+                            {event.ends_at ? ` · Ends ${formatEventDateTime(event.ends_at)}` : ''}
+                          </span>
                         </div>
 
                       </div>
@@ -415,6 +455,7 @@ export default function Events() {
               })}
 
             </div>
+            )}
           </div>
         </section>
       )}
@@ -550,8 +591,12 @@ export default function Events() {
   ) : filtered.length === 0 ? (
         <EmptyState
           icon="📅"
-          title="No events found"
-      message="There are no published events matching your filters."
+          title={activePeriod === 'Upcoming' ? 'No upcoming events' : 'No past events'}
+          message={
+            activePeriod === 'Upcoming'
+              ? 'There are no upcoming published events matching your filters.'
+              : 'There are no past published events matching your filters.'
+          }
         />
       ) : (
 
@@ -559,6 +604,7 @@ export default function Events() {
 
           {filtered.map((event) => {
             const isRegistered = registeredSet.has(String(event.id));
+            const phase = getEventPhase(event, nowMs);
 
             return (
               <div
@@ -584,6 +630,18 @@ export default function Events() {
                   {/* Category */}
                   <span className="absolute top-4 left-4 rounded-full bg-white/90 backdrop-blur-md px-3 py-1.5 text-xs font-bold text-navy-800 shadow-sm">
                     {event.community?.name || 'No community assigned'}
+                  </span>
+
+                  <span
+                    className={`absolute top-4 right-4 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
+                      phase === 'upcoming'
+                        ? 'bg-orange-500 text-navy-900'
+                        : phase === 'ongoing'
+                          ? 'bg-growth-500 text-white'
+                          : 'bg-navy-900/80 text-white'
+                    }`}
+                  >
+                    {phase === 'upcoming' ? 'Coming Up' : phase === 'ongoing' ? 'Ongoing' : 'Past Event'}
                   </span>
 
                   {/* Emoji */}
@@ -613,7 +671,10 @@ export default function Events() {
 
                     <div className="flex items-start gap-2">
                       <Clock className="w-4 h-4 text-orange-500 mt-0.5 shrink-0" />
-                      <span>{formatTime(event.starts_at)}</span>
+                      <span>
+                        {formatTime(event.starts_at)}
+                        {event.ends_at ? ` · Ends ${formatEventDateTime(event.ends_at)}` : ''}
+                      </span>
                     </div>
 
                   </div>
@@ -716,7 +777,10 @@ export default function Events() {
 
           <p className="flex items-center gap-3 text-sm text-navy-700">
             <Clock className="w-4 h-4 text-orange-500 shrink-0" />
-            {formatTime(selectedEvent.starts_at)}
+            <span>
+              {formatTime(selectedEvent.starts_at)}
+              {selectedEvent.ends_at ? ` · Ends ${formatEventDateTime(selectedEvent.ends_at)}` : ''}
+            </span>
           </p>
 
           <p className="flex items-center gap-3 text-sm text-navy-700">

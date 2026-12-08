@@ -26,6 +26,7 @@ use App\Http\Controllers\AdminAnalyticsController;
 use App\Http\Controllers\UserIdeaController;
 use App\Http\Controllers\WebsitePageController;
 use App\Http\Controllers\OperationalReportController;
+use App\Http\Controllers\AdminNotificationController;
 
 
 // --------------------------------------------------
@@ -332,6 +333,8 @@ Route::middleware([
                 [AdminManagementController::class, 'updateStatus']
             );
 
+            Route::delete('/admins/{admin}', [AdminManagementController::class, 'destroy']);
+
         });
 
 
@@ -341,6 +344,14 @@ Route::middleware([
 
         Route::post('/logout', [AuthController::class, 'logout'])
             ->middleware('admin.permission:admin.logout');
+
+        Route::get('/notifications', [AdminNotificationController::class, 'index'])
+            ->middleware('admin.permission:admin.profile');
+        Route::patch('/notifications/read-all', [AdminNotificationController::class, 'markAllRead'])
+            ->middleware('admin.permission:admin.profile');
+        Route::patch('/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])
+            ->whereNumber('notification')
+            ->middleware('admin.permission:admin.profile');
 
 
         // --------------------------------------------------

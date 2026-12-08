@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   CalendarDays,
@@ -76,6 +76,7 @@ import {
   createAdminAccount,
   updateAdminAccount,
   updateAdminAccountStatus,
+  deleteAdminAccount,
   getSystemSettings,
   updateSystemSettings,
   changeAdminPassword,
@@ -83,9 +84,18 @@ import {
   saveAdminWebsitePageDraft,
   uploadAdminWebsiteImage,
   publishAdminWebsitePage,
+  getAdminNotifications,
+  markAdminNotificationRead,
+  markAllAdminNotificationsRead,
 } from '../services/auth';
 import OperationalReports from './OperationalReports';
 import { getStates, getDistricts, getCommunities, resolveMediaUrl } from '../services/userFeatures';
+import { formatAdminScope } from '../utils/adminScope';
+import {
+  ADMIN_SECTION_DEFINITIONS,
+  filterVisibleAdminSections,
+  groupAdminSections,
+} from '../utils/adminNavigation';
 import SuperAdminDashboard from './dashboards/SuperAdminDashboard';
 import NationalAdminDashboard from './dashboards/NationalAdminDashboard';
 import StateAdminDashboard from './dashboards/StateAdminDashboard';
@@ -94,29 +104,29 @@ import CommunityCoordinatorDashboard from './dashboards/CommunityCoordinatorDash
 import ContentModeratorDashboard from './dashboards/ContentModeratorDashboard';
 
 
-const sections = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard, permission: 'dashboard.view' },
-  { id: 'admins', label: 'Administrators', icon: ShieldCheck, permission: 'admins.manage' },
-  { id: 'users', label: 'Users', icon: Users, permission: 'users.manage' },
-  { id: 'communities', label: 'Communities', icon: Users, permission: 'communities.manage' },
-  { id: 'issues', label: 'Issues', icon: ShieldCheck, permission: 'issues.manage' },
-  { id: 'events', label: 'Events', icon: CalendarDays, permission: 'events.manage' },
-  { id: 'announcements', label: 'Announcements', icon: Megaphone, permission: 'announcements.manage' },
-  { id: 'content', label: 'Content', icon: FileText, permission: 'content.manage' },
-  { id: 'website', label: 'Website Management', icon: Globe, permission: 'website.manage' },
-  { id: 'reports', label: 'Reports', icon: FileText, permission: 'reports.manage' },
-  { id: 'operational-reports', label: 'Operational Reports', icon: BarChart3, permission: 'reports.manage' },
-  { id: 'moderation-reports', label: 'Moderation Reports', icon: BarChart3, permission: 'reports.moderation' },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3, permission: 'analytics.view' },
-  { id: 'account-settings', label: 'Account Settings', icon: KeyRound, permission: 'admin.profile' },
-  { id: 'settings', label: 'Settings', icon: SettingsIcon, permission: 'admin.settings' },
-  {
-  id: 'payments',
-  label: 'Community Payments',
-  icon: CreditCard,
-  permission: 'payments.manage',
-},
-];
+const SECTION_ICONS = {
+  overview: LayoutDashboard,
+  admins: ShieldCheck,
+  users: Users,
+  communities: Users,
+  issues: ShieldCheck,
+  events: CalendarDays,
+  announcements: Megaphone,
+  content: FileText,
+  website: Globe,
+  reports: FileText,
+  'operational-reports': BarChart3,
+  'moderation-reports': BarChart3,
+  analytics: BarChart3,
+  'account-settings': KeyRound,
+  settings: SettingsIcon,
+  payments: CreditCard,
+};
+
+const sections = ADMIN_SECTION_DEFINITIONS.map((section) => ({
+  ...section,
+  icon: SECTION_ICONS[section.id],
+}));
 
 const statusOptions = [
   'Active',
@@ -281,6 +291,13 @@ export default function Admin() {
   const [accessDenied, setAccessDenied] = useState('');
   const [activeSection, setActiveSection] = useState('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [adminNotifications, setAdminNotifications] = useState([]);
+  const [adminUnreadCount, setAdminUnreadCount] = useState(0);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState('');
+  const [notificationActionId, setNotificationActionId] = useState(null);
+  const notificationPopoverRef = useRef(null);
   const [dashboard, setDashboard] = useState(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState('');
@@ -493,11 +510,12 @@ export default function Admin() {
   }, [form.image, form.image_url]);
 
   const visibleSections = useMemo(
-    () => sections.filter(({ id, permission }) =>
-      adminIdentity?.permissions?.includes(permission)
-      && !(id === 'account-settings' && adminIdentity?.role === 'super-admin')
-    ),
+    () => filterVisibleAdminSections(sections, adminIdentity),
     [adminIdentity]
+  );
+  const groupedSections = useMemo(
+    () => groupAdminSections(visibleSections),
+    [visibleSections]
   );
   const hasAdminPermission = (permission) =>
     Boolean(adminIdentity?.permissions?.includes(permission));
@@ -593,6 +611,100 @@ export default function Admin() {
       cancelled = true;
     };
   }, [navigate]);
+
+  const fetchAdminNotifications = useCallback(async () => {
+    const token = localStorage.getItem('jodo_admin_token');
+    if (!token) return;
+
+    setNotificationsLoading(true);
+    setNotificationsError('');
+    try {
+      const response = await getAdminNotifications({ per_page: 20 });
+      setAdminNotifications(Array.isArray(response.data?.data) ? response.data.data : []);
+      setAdminUnreadCount(Number(response.data?.unread_count || 0));
+    } catch (error) {
+      setNotificationsError(getApiErrorMessage(error));
+    } finally {
+      setNotificationsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!adminIdentity?.id) return;
+    fetchAdminNotifications();
+  }, [adminIdentity?.id, fetchAdminNotifications]);
+
+  useEffect(() => {
+    if (!notificationsOpen) return undefined;
+
+    const handleClickOutside = (event) => {
+      if (
+        notificationPopoverRef.current &&
+        !notificationPopoverRef.current.contains(event.target)
+      ) {
+        setNotificationsOpen(false);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setNotificationsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [notificationsOpen]);
+
+  const handleToggleNotifications = () => {
+    const nextOpen = !notificationsOpen;
+    setNotificationsOpen(nextOpen);
+    if (nextOpen) {
+      fetchAdminNotifications();
+    }
+  };
+
+  const handleMarkAdminNotificationRead = async (notificationId) => {
+    setNotificationActionId(notificationId);
+    setNotificationsError('');
+    try {
+      const response = await markAdminNotificationRead(notificationId);
+      const updated = response.data?.notification;
+      setAdminNotifications((prev) =>
+        prev.map((item) =>
+          item.id === notificationId
+            ? updated || { ...item, read_at: new Date().toISOString() }
+            : item
+        )
+      );
+      setAdminUnreadCount(Number(response.data?.unread_count ?? 0));
+    } catch (error) {
+      setNotificationsError(getApiErrorMessage(error));
+    } finally {
+      setNotificationActionId(null);
+    }
+  };
+
+  const handleMarkAllAdminNotificationsRead = async () => {
+    setNotificationActionId('all');
+    setNotificationsError('');
+    try {
+      await markAllAdminNotificationsRead();
+      const readAt = new Date().toISOString();
+      setAdminNotifications((prev) =>
+        prev.map((item) => (item.read_at ? item : { ...item, read_at: readAt }))
+      );
+      setAdminUnreadCount(0);
+    } catch (error) {
+      setNotificationsError(getApiErrorMessage(error));
+    } finally {
+      setNotificationActionId(null);
+    }
+  };
 
   useEffect(() => {
     if (adminProfileLoading) return;
@@ -1807,44 +1919,48 @@ export default function Admin() {
           </button>
         </div>
 
-        <div className="px-5 pt-7">
-          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[2px] text-navy-400">
-            Workspace
-          </p>
+        <div className="flex-1 overflow-y-auto px-5 pt-6 pb-2 space-y-6">
+          {groupedSections.map((group) => (
+            <div key={group.id}>
+              <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[2px] text-navy-400">
+                {group.label}
+              </p>
 
-          <nav className="space-y-1.5">
-            {visibleSections.map(({ id, label, icon: Icon }) => {
-              const active = activeSection === id;
+              <nav className="space-y-1.5" aria-label={group.label}>
+                {group.items.map(({ id, label, icon: Icon }) => {
+                  const active = activeSection === id;
 
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => navigateTo(id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all ${
-                    active
-                      ? 'bg-navy-900 text-white shadow-lg shadow-navy-900/15'
-                      : 'text-navy-600 hover:bg-navy-50 hover:text-navy-900'
-                  }`}
-                >
-                  <Icon
-                    size={19}
-                    className={
-                      active
-                        ? 'text-saffron-400'
-                        : 'text-navy-400 group-hover:text-saffron-600'
-                    }
-                  />
-                  <span>{label}</span>
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => navigateTo(id)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all ${
+                        active
+                          ? 'bg-navy-900 text-white shadow-lg shadow-navy-900/15'
+                          : 'text-navy-600 hover:bg-navy-50 hover:text-navy-900'
+                      }`}
+                    >
+                      <Icon
+                        size={19}
+                        className={
+                          active
+                            ? 'text-saffron-400'
+                            : 'text-navy-400 group-hover:text-saffron-600'
+                        }
+                      />
+                      <span>{label}</span>
 
-                  {active && (
-                    <ChevronRight size={16} className="ml-auto text-saffron-400" />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+                      {active && (
+                        <ChevronRight size={16} className="ml-auto text-saffron-400" />
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          ))}
         </div>
 
         <div className="mt-auto p-5">
@@ -1895,14 +2011,121 @@ export default function Admin() {
                 : 'Demo Mode'}
             </span>
 
-            <button
-              type="button"
-              aria-label="Notifications"
-              className="relative rounded-xl border border-navy-100 p-2.5 text-navy-600 hover:bg-navy-50"
-            >
-              <Bell size={19} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-saffron-500 ring-2 ring-white" />
-            </button>
+            <div className="relative" ref={notificationPopoverRef}>
+              <button
+                type="button"
+                aria-label="Notifications"
+                aria-expanded={notificationsOpen}
+                onClick={handleToggleNotifications}
+                className="relative rounded-xl border border-navy-100 p-2.5 text-navy-600 hover:bg-navy-50"
+              >
+                <Bell size={19} />
+                {adminUnreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex min-w-[18px] items-center justify-center rounded-full bg-saffron-500 px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-white">
+                    {adminUnreadCount > 99 ? '99+' : adminUnreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notificationsOpen && (
+                <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-xl sm:w-96">
+                  <div className="flex items-center justify-between gap-2 border-b border-navy-100 bg-navy-50/50 px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-navy-900">Notifications</h3>
+                      {adminUnreadCount > 0 && (
+                        <span className="rounded-full bg-saffron-100 px-2 py-0.5 text-[11px] font-semibold text-saffron-700">
+                          {adminUnreadCount} unread
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => fetchAdminNotifications()}
+                        disabled={notificationsLoading}
+                        className="text-xs font-medium text-navy-600 hover:text-navy-900 disabled:opacity-50"
+                      >
+                        {notificationsLoading ? 'Refreshing...' : 'Refresh'}
+                      </button>
+                      {adminUnreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAllAdminNotificationsRead}
+                          disabled={notificationActionId === 'all'}
+                          className="text-xs font-semibold text-saffron-600 hover:text-saffron-700 disabled:opacity-50"
+                        >
+                          {notificationActionId === 'all' ? 'Marking...' : 'Mark all read'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="max-h-96 divide-y divide-navy-100 overflow-y-auto">
+                    {notificationsLoading && adminNotifications.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-xs text-gray-500">
+                        Loading notifications...
+                      </div>
+                    ) : notificationsError ? (
+                      <div className="px-4 py-6 text-center">
+                        <p className="text-xs text-rose-600">{notificationsError}</p>
+                        <button
+                          type="button"
+                          onClick={() => fetchAdminNotifications()}
+                          className="mt-2 rounded-lg border border-navy-200 px-3 py-1 text-xs font-medium text-navy-700 hover:bg-navy-50"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : adminNotifications.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-xs text-gray-500">
+                        No notifications yet.
+                      </div>
+                    ) : (
+                      adminNotifications.map((item) => {
+                        const isUnread = !item.read_at;
+                        return (
+                          <div
+                            key={item.id}
+                            className={`px-4 py-3 transition-colors ${
+                              isUnread ? 'bg-saffron-50/40' : 'bg-white'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-start gap-2">
+                                {isUnread && (
+                                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-saffron-500" />
+                                )}
+                                <div>
+                                  <p className="text-xs font-semibold text-navy-900">
+                                    {item.title}
+                                  </p>
+                                  <p className="mt-0.5 text-xs leading-relaxed text-gray-600">
+                                    {item.message}
+                                  </p>
+                                  <p className="mt-1 text-[11px] text-gray-400">
+                                    {formatAdminDate(item.created_at, true)}
+                                  </p>
+                                </div>
+                              </div>
+                              {isUnread && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleMarkAdminNotificationRead(item.id)}
+                                  disabled={notificationActionId === item.id}
+                                  className="shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold text-navy-700 hover:bg-navy-100 disabled:opacity-50"
+                                >
+                                  {notificationActionId === item.id ? '...' : 'Mark read'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
   <button
@@ -1924,6 +2147,18 @@ export default function Admin() {
   <p className="text-xs capitalize text-navy-400">
     {adminIdentity?.role?.replace(/-/g, ' ') || 'Admin Account'}
   </p>
+  {adminIdentity && (() => {
+    const headerScope = formatAdminScope(adminIdentity);
+    return (
+      <p
+        className={`mt-0.5 text-[11px] font-semibold ${
+          headerScope.assigned ? 'text-navy-600' : 'text-amber-700'
+        }`}
+      >
+        {headerScope.label}
+      </p>
+    );
+  })()}
     </div>
   </div>
 </div>
@@ -1948,22 +2183,9 @@ export default function Admin() {
             </p>
           )}
 
-          {/* DEMO NOTICE */}
-          <div className="mb-7 flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2 text-amber-800">
-              <ShieldCheck size={17} />
-              <span className="text-xs font-bold uppercase tracking-wide">
-                Dashboard Overview
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed text-amber-800/80">
-              Overview, analytics, users, communities, issues, events, content, reports, and settings use database-backed records and settings.
-            </p>
-          </div>
-
           {activeSection === 'overview' ? (
   (() => {
-    const dashboardProps = { dashboard, loading: dashboardLoading, error: dashboardError, onNavigate: navigateTo };
+    const dashboardProps = { dashboard, adminIdentity, loading: dashboardLoading, error: dashboardError, onNavigate: navigateTo };
     switch (adminIdentity?.role) {
       case 'national-administrator': return <NationalAdminDashboard {...dashboardProps} />;
       case 'state-administrator': return <StateAdminDashboard {...dashboardProps} />;
@@ -1974,7 +2196,7 @@ export default function Admin() {
     }
   })()
 ) : activeSection === 'admins' ? (
-  <AdminAccountManagement />
+  <AdminAccountManagement currentAdmin={adminIdentity} />
 ) : activeSection === 'payments' ? (
   <AdminCommunityPayments />
 ) : activeSection === 'settings' ? (
@@ -3751,7 +3973,7 @@ function AdminAnnouncementManagement({ adminVerified }) {
   );
 }
 
-function AdminAccountManagement() {
+function AdminAccountManagement({ currentAdmin }) {
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -3909,6 +4131,11 @@ function AdminAccountManagement() {
   };
 
   const edit = (account) => {
+    if (String(account.id) === String(currentAdmin?.id)) {
+      setError('You cannot edit your own administrator account here.');
+      return;
+    }
+
     setEditing(account);
 
    setForm({
@@ -3950,6 +4177,46 @@ function AdminAccountManagement() {
       setSaving(false);
     }
   };
+
+  const remove = async (account) => {
+    if (String(account.id) === String(currentAdmin?.id)) {
+      setError('You cannot delete your own administrator account.');
+      return;
+    }
+
+    if (account.role?.slug === 'super-admin') {
+      setError('The primary Super Admin account cannot be deleted.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete administrator "${account.name}" (${account.role?.name || account.role?.slug || 'Admin'})? Audit logs and platform records will be preserved.`
+    );
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError('');
+    setNotice('');
+
+    try {
+      const response = await deleteAdminAccount(account.id);
+      if (editing && String(editing.id) === String(account.id)) {
+        setEditing(null);
+        setForm(emptyForm);
+      }
+      setNotice(response.data?.message || 'Administrator deleted successfully.');
+      await load();
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const manageableRoleSlugs = new Set(roles.map((role) => role.slug));
+  const visibleAccounts = accounts.filter(
+    (account) => String(account.id) !== String(currentAdmin?.id)
+  );
 
   return (
     <section>
@@ -4213,7 +4480,7 @@ function AdminAccountManagement() {
           <p className="p-6 text-sm text-navy-500">
             Loading administrators...
           </p>
-        ) : accounts.length === 0 ? (
+        ) : visibleAccounts.length === 0 ? (
           <p className="p-6 text-sm text-navy-400">
             No administrators found.
           </p>
@@ -4230,7 +4497,12 @@ function AdminAccountManagement() {
             </thead>
 
             <tbody>
-              {accounts.map((account) => (
+              {visibleAccounts.map((account) => {
+                const canManageAccount =
+                  account.role?.slug !== 'super-admin' &&
+                  manageableRoleSlugs.has(account.role?.slug);
+
+                return (
                 <tr key={account.id} className="border-b border-navy-50">
                   <td className="p-4">
                     <p className="font-bold">{account.name}</p>
@@ -4247,36 +4519,61 @@ function AdminAccountManagement() {
                   </td>
 
                   <td className="p-4">
-                    {account.community?.name ||
-                      account.district?.name ||
-                      account.state?.name ||
-                      'Platform'}
+                    {(() => {
+                      const accountScope = formatAdminScope(account);
+                      return (
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            accountScope.assigned
+                              ? 'bg-navy-50 text-navy-700'
+                              : 'bg-amber-50 text-amber-700'
+                          }`}
+                        >
+                          {accountScope.label}
+                        </span>
+                      );
+                    })()}
                   </td>
 
                   <td className="p-4">{account.status}</td>
 
                   <td className="p-4">
-                    <button
-                      type="button"
-                      onClick={() => edit(account)}
-                      className="mr-2 text-xs font-bold text-blue-700"
-                    >
-                      Edit
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={saving || !canManageAccount}
+                        onClick={() => edit(account)}
+                        className="text-xs font-bold text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Edit
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => changeStatus(account)}
-                      className="text-xs font-bold text-amber-700"
-                    >
-                      {account.status === 'active'
-                        ? 'Deactivate'
-                        : 'Activate'}
-                    </button>
+                      <button
+                        type="button"
+                        disabled={saving || !canManageAccount}
+                        onClick={() => changeStatus(account)}
+                        className="text-xs font-bold text-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {account.status === 'active'
+                          ? 'Deactivate'
+                          : 'Activate'}
+                      </button>
+
+                      {canManageAccount && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => remove(account)}
+                          className="text-xs font-bold text-rose-700 hover:text-rose-800 disabled:opacity-40"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}
