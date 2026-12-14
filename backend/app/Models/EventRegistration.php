@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EventRegistration extends Model
 {
-    protected $fillable = ['event_id', 'user_id', 'registered_at'];
+    protected $fillable = ['event_id', 'user_id', 'registered_at', 'full_name', 'email', 'mobile', 'city', 'notes'];
 
     protected function casts(): array
     {

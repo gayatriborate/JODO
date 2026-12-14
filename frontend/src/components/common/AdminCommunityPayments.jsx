@@ -13,6 +13,7 @@ import {
   LoaderCircle,
 } from 'lucide-react';
 import api from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 
 const ADMIN_SETTINGS_URL = '/api/admin/community-payment/settings';
 const PAYMENTS_URL = '/api/admin/community-payments';
@@ -29,9 +30,9 @@ const getErrorMessage = (error) =>
   error.response?.data?.errors?.joining_fee?.[0] ||
   'Something went wrong. Please try again.';
 
-const formatDate = (value) => {
+const formatDate = (value, locale = 'en-IN') => {
   if (!value) return '—';
-  return new Date(value).toLocaleString('en-IN');
+  return new Date(value).toLocaleString(locale);
 };
 
 const statusStyle = {
@@ -41,6 +42,7 @@ const statusStyle = {
 };
 
 export default function AdminCommunityPayments() {
+  const { t, intlLocale } = useLanguage();
   const [activeTab, setActiveTab] = useState('requests');
 
   // Payment settings
@@ -118,7 +120,7 @@ export default function AdminCommunityPayments() {
 
     setSettingsNotice({
       type: 'error',
-      message: error.message || getErrorMessage(error),
+      message: t(error.message || getErrorMessage(error)),
     });
   } finally {
     setSettingsLoading(false);
@@ -141,7 +143,7 @@ export default function AdminCommunityPayments() {
       const result = response.data;
       setPayments(Array.isArray(result?.data) ? result.data : []);
     } catch (error) {
-      setPaymentsError(getErrorMessage(error));
+      setPaymentsError(t(getErrorMessage(error)));
     } finally {
       setPaymentsLoading(false);
     }
@@ -173,7 +175,7 @@ export default function AdminCommunityPayments() {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       setSettingsNotice({
         type: 'error',
-        message: 'Please select a JPG, PNG or WEBP image.',
+        message: t('Please select a JPG, PNG or WEBP image.'),
       });
       event.target.value = '';
       return;
@@ -182,7 +184,7 @@ export default function AdminCommunityPayments() {
     if (file.size > 5 * 1024 * 1024) {
       setSettingsNotice({
         type: 'error',
-        message: 'QR image must be smaller than 5 MB.',
+        message: t('QR image must be smaller than 5 MB.'),
       });
       event.target.value = '';
       return;
@@ -205,7 +207,7 @@ export default function AdminCommunityPayments() {
     if (!joiningFee || Number(joiningFee) < 1) {
       setSettingsNotice({
         type: 'error',
-        message: 'Please enter a valid joining fee.',
+        message: t('Please enter a valid joining fee.'),
       });
       return;
     }
@@ -228,16 +230,17 @@ export default function AdminCommunityPayments() {
       setQrFile(null);
       setSettingsNotice({
         type: 'success',
-        message:
+        message: t(
           response.data?.message ||
-          'Payment settings updated successfully.',
+          'Payment settings updated successfully.'
+        ),
       });
 
       await loadSettings();
     } catch (error) {
       setSettingsNotice({
         type: 'error',
-        message: getErrorMessage(error),
+        message: t(getErrorMessage(error)),
       });
     } finally {
       setSettingsSaving(false);
@@ -281,7 +284,7 @@ export default function AdminCommunityPayments() {
     console.error('Payment Screenshot Error:', error);
 
     setScreenshotError(
-      error.message || getErrorMessage(error)
+      t(error.message || getErrorMessage(error))
     );
   } finally {
     setScreenshotLoading(false);
@@ -298,7 +301,7 @@ export default function AdminCommunityPayments() {
 
   const approvePayment = async (paymentId) => {
     const confirmed = window.confirm(
-      'Are you sure you want to approve this payment?'
+      t('Are you sure you want to approve this payment?')
     );
     if (!confirmed) return;
 
@@ -314,7 +317,7 @@ export default function AdminCommunityPayments() {
 
       await loadPayments();
     } catch (error) {
-      setPaymentsError(getErrorMessage(error));
+      setPaymentsError(t(getErrorMessage(error)));
     } finally {
       setActionId(null);
     }
@@ -322,7 +325,7 @@ export default function AdminCommunityPayments() {
 
   const rejectPayment = async (paymentId) => {
     const rejectionReason = window.prompt(
-      'Enter the reason for rejecting this payment:'
+      t('Enter the reason for rejecting this payment:')
     );
 
     if (!rejectionReason?.trim()) return;
@@ -339,7 +342,7 @@ export default function AdminCommunityPayments() {
 
       await loadPayments();
     } catch (error) {
-      setPaymentsError(getErrorMessage(error));
+      setPaymentsError(t(getErrorMessage(error)));
     } finally {
       setActionId(null);
     }
@@ -349,10 +352,10 @@ export default function AdminCommunityPayments() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-navy-900">
-          Community Payments
+          {t('Community Payments')}
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Manage joining fees, UPI QR and community payment requests.
+          {t('Manage joining fees, UPI QR and community payment requests.')}
         </p>
       </div>
 
@@ -368,7 +371,7 @@ export default function AdminCommunityPayments() {
           }`}
         >
           <CreditCard size={17} />
-          Payment Requests
+          {t('Payment Requests')}
         </button>
 
         <button
@@ -381,7 +384,7 @@ export default function AdminCommunityPayments() {
           }`}
         >
           <Settings size={17} />
-          Payment Settings
+          {t('Payment Settings')}
         </button>
       </div>
 
@@ -390,10 +393,10 @@ export default function AdminCommunityPayments() {
         <div className="max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <div className="mb-6">
             <h3 className="text-lg font-bold text-navy-900">
-              Community Payment Settings
+              {t('Community Payment Settings')}
             </h3>
             <p className="mt-1 text-sm text-slate-500">
-              Set the amount users must pay when joining another community.
+              {t('Set the amount users must pay when joining another community.')}
             </p>
           </div>
 
@@ -412,13 +415,13 @@ export default function AdminCommunityPayments() {
           {settingsLoading ? (
             <div className="flex items-center gap-2 py-8 text-slate-500">
               <LoaderCircle className="animate-spin" size={20} />
-              Loading payment settings...
+              {t('Loading payment settings...')}
             </div>
           ) : (
             <form onSubmit={saveSettings} className="space-y-6">
               <label className="block">
                 <span className="mb-2 block text-sm font-semibold text-slate-700">
-                  Community Joining Fee (₹)
+                  {t('Community Joining Fee (₹)')}
                 </span>
                 <input
                   type="number"
@@ -429,22 +432,22 @@ export default function AdminCommunityPayments() {
                   value={joiningFee}
                   onChange={(event) => setJoiningFee(event.target.value)}
                   className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  placeholder="Enter joining fee"
+                  placeholder={t('Enter joining fee')}
                 />
               </label>
 
               <div>
                 <p className="mb-2 text-sm font-semibold text-slate-700">
-                  UPI QR Code
+                  {t('UPI QR Code')}
                 </p>
 
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center hover:border-blue-400">
                   <Upload size={26} className="mb-2 text-slate-500" />
                   <span className="text-sm font-semibold text-slate-700">
-                    Upload or change UPI QR
+                    {t('Upload or change UPI QR')}
                   </span>
                   <span className="mt-1 text-xs text-slate-500">
-                    JPG, PNG or WEBP • Maximum 5 MB
+                    {t('JPG, PNG or WEBP • Maximum 5 MB')}
                   </span>
                   <input
                     type="file"
@@ -457,18 +460,17 @@ export default function AdminCommunityPayments() {
                 {qrPreview ? (
                   <div className="mt-5">
                     <p className="mb-2 text-sm font-semibold text-slate-700">
-                      QR Preview
+                      {t('QR Preview')}
                     </p>
                     <img
                       src={qrPreview}
-                      alt="Community payment UPI QR"
+                      alt={t('Community payment UPI QR')}
                       className="h-64 w-64 rounded-xl border border-slate-200 bg-white object-contain p-2"
                     />
                   </div>
                 ) : (
                   <div className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-700">
-                    No UPI QR code is configured yet. Upload a QR code before
-                    accepting paid community joins.
+                    {t('No UPI QR code is configured yet. Upload a QR code before accepting paid community joins.')}
                   </div>
                 )}
               </div>
@@ -483,7 +485,7 @@ export default function AdminCommunityPayments() {
                 ) : (
                   <CheckCircle size={18} />
                 )}
-                {settingsSaving ? 'Saving...' : 'Save Payment Settings'}
+                {settingsSaving ? t('Saving...') : t('Save Payment Settings')}
               </button>
             </form>
           )}
@@ -496,10 +498,10 @@ export default function AdminCommunityPayments() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold text-navy-900">
-                User Payment Requests
+                {t('User Payment Requests')}
               </h3>
               <p className="text-sm text-slate-500">
-                Check uploaded payment proof before approving a join request.
+                {t('Check uploaded payment proof before approving a join request.')}
               </p>
             </div>
 
@@ -513,7 +515,7 @@ export default function AdminCommunityPayments() {
                 size={16}
                 className={paymentsLoading ? 'animate-spin' : ''}
               />
-              Refresh
+              {t('Refresh')}
             </button>
           </div>
 
@@ -529,7 +531,7 @@ export default function AdminCommunityPayments() {
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                {status === 'all' ? 'All Payments' : status}
+                {status === 'all' ? t('All Payments') : t(status)}
               </button>
             ))}
           </div>
@@ -543,16 +545,16 @@ export default function AdminCommunityPayments() {
           {paymentsLoading ? (
             <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-12 text-slate-500">
               <LoaderCircle className="animate-spin" size={20} />
-              Loading payment requests...
+              {t('Loading payment requests...')}
             </div>
           ) : payments.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
               <ImageIcon className="mx-auto mb-3 text-slate-400" size={32} />
               <p className="font-semibold text-slate-700">
-                No payment requests found.
+                {t('No payment requests found.')}
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                Requests will appear here after users submit payment screenshots.
+                {t('Requests will appear here after users submit payment screenshots.')}
               </p>
             </div>
           ) : (
@@ -565,7 +567,7 @@ export default function AdminCommunityPayments() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-bold text-navy-900">
-                        {payment.user?.name || 'User'}
+                        {payment.user?.name || t('User')}
                       </p>
                       <p className="text-sm text-slate-500">
                         {payment.user?.email || '—'}
@@ -578,35 +580,35 @@ export default function AdminCommunityPayments() {
                         'bg-slate-100 text-slate-600'
                       }`}
                     >
-                      {payment.status}
+                      {t(payment.status)}
                     </span>
                   </div>
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
-                      <p className="text-xs text-slate-500">Community</p>
+                      <p className="text-xs text-slate-500">{t('Community')}</p>
                       <p className="font-semibold text-slate-800">
                         {payment.community?.name || '—'}
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-slate-500">Amount</p>
+                      <p className="text-xs text-slate-500">{t('Amount')}</p>
                       <p className="font-semibold text-slate-800">
                         ₹{payment.amount ?? '—'}
                       </p>
                     </div>
                     <div>
                       <p className="text-xs text-slate-500">
-                        Transaction Reference
+                        {t('Transaction Reference')}
                       </p>
                       <p className="break-all font-semibold text-slate-800">
                         {payment.transaction_reference || '—'}
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-slate-500">Submitted At</p>
+                      <p className="text-xs text-slate-500">{t('Submitted At')}</p>
                       <p className="font-semibold text-slate-800">
-                        {formatDate(payment.created_at)}
+                        {formatDate(payment.created_at, intlLocale)}
                       </p>
                     </div>
                   </div>
@@ -618,7 +620,7 @@ export default function AdminCommunityPayments() {
                       className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       <Eye size={16} />
-                      View Screenshot
+                      {t('View Screenshot')}
                     </button>
 
                     {payment.status === 'pending' && (
@@ -630,7 +632,7 @@ export default function AdminCommunityPayments() {
                           className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                         >
                           <CheckCircle size={16} />
-                          {actionId === payment.id ? 'Please wait...' : 'Approve'}
+                          {actionId === payment.id ? t('Please wait...') : t('Approve')}
                         </button>
 
                         <button
@@ -640,7 +642,7 @@ export default function AdminCommunityPayments() {
                           className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
                         >
                           <XCircle size={16} />
-                          Reject
+                          {t('Reject')}
                         </button>
                       </>
                     )}
@@ -666,19 +668,19 @@ export default function AdminCommunityPayments() {
               type="button"
               onClick={closeScreenshot}
               className="absolute right-4 top-4 rounded-lg px-3 py-1 text-xl text-slate-500 hover:bg-slate-100"
-              aria-label="Close screenshot"
+              aria-label={t('Close screenshot')}
             >
               ×
             </button>
 
             <h3 className="mb-4 pr-10 text-lg font-bold text-navy-900">
-              Payment Screenshot
+              {t('Payment Screenshot')}
             </h3>
 
             {screenshotLoading ? (
               <div className="flex items-center justify-center gap-2 py-12 text-slate-500">
                 <LoaderCircle className="animate-spin" size={22} />
-                Loading screenshot...
+                {t('Loading screenshot...')}
               </div>
             ) : screenshotError ? (
               <div className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
@@ -687,7 +689,7 @@ export default function AdminCommunityPayments() {
             ) : (
               <img
                 src={screenshotUrl}
-                alt="User payment screenshot"
+                alt={t('User payment screenshot')}
                 className="mx-auto max-h-[70vh] max-w-full rounded-xl object-contain"
               />
             )}

@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminLogin, getAdmin } from '../services/auth';
+import BrandLogo from '../components/common/BrandLogo';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -43,22 +46,26 @@ export default function AdminLogin() {
         onSubmit={handleSubmit}
         className="w-full max-w-md rounded-xl bg-white p-8 shadow-lg"
       >
+        <div className="mb-6 text-center">
+          <BrandLogo variant="auth" subtitle={t('Admin Console')} />
+        </div>
+
         <h1 className="mb-2 text-2xl font-bold text-gray-900">
-          Admin Login
+          {t('Admin Login')}
         </h1>
 
         <p className="mb-6 text-sm text-gray-500">
-          Sign in using your administrator credentials.
+          {t('Sign in using your administrator credentials.')}
         </p>
 
         {error && (
           <p className="mb-4 rounded bg-red-50 p-3 text-sm text-red-600">
-            {error}
+            {t(error)}
           </p>
         )}
 
         <label className="mb-2 block text-sm font-medium">
-          Email or username
+          {t('Email or username')}
         </label>
         <input
           type="text"
@@ -66,11 +73,11 @@ export default function AdminLogin() {
           onChange={(e) => setIdentifier(e.target.value)}
           required
           className="mb-4 w-full rounded-lg border p-3"
-          placeholder="Enter admin email or username"
+          placeholder={t('Enter admin email or username')}
         />
 
         <label className="mb-2 block text-sm font-medium">
-          Password
+          {t('Password')}
         </label>
         <input
           type="password"
@@ -78,7 +85,7 @@ export default function AdminLogin() {
           onChange={(e) => setPassword(e.target.value)}
           required
           className="mb-6 w-full rounded-lg border p-3"
-          placeholder="Enter password"
+          placeholder={t('Enter password')}
         />
 
         <button
@@ -86,7 +93,7 @@ export default function AdminLogin() {
           disabled={loading}
           className="w-full rounded-lg bg-blue-700 p-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
         >
-          {loading ? 'Signing in...' : 'Login as Admin'}
+          {loading ? t('Signing in...') : t('Login as Admin')}
         </button>
       </form>
     </div>

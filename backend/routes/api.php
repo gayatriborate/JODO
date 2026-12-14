@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Http\Request;
@@ -18,6 +17,8 @@ use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\PublicContentController;
 use App\Http\Controllers\UserAccountController;
 use App\Http\Controllers\UserEventController;
+use App\Http\Controllers\UserEventProposalController;
+use App\Http\Controllers\AdminEventProposalController;
 use App\Http\Controllers\UserIssueController;
 use App\Http\Controllers\CommunityPaymentController;
 use App\Http\Controllers\AnnouncementController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\UserIdeaController;
 use App\Http\Controllers\WebsitePageController;
 use App\Http\Controllers\OperationalReportController;
 use App\Http\Controllers\AdminNotificationController;
+use App\Http\Controllers\ContactController;
 
 
 // --------------------------------------------------
@@ -58,6 +60,8 @@ Route::get('/maintenance-status', function () {
         'maintenance_mode' => (bool) ($settings?->maintenance_mode ?? false),
     ]);
 });
+
+Route::get('/site-branding', [SystemSettingController::class, 'publicBranding']);
 
 
 // --------------------------------------------------
@@ -147,6 +151,11 @@ Route::get(
 
 // Website Pages
 Route::get('/website-pages/{slug}', [WebsitePageController::class, 'publicPage']);
+
+// Public Contact Info & Visitor Message Submission
+Route::get('/contact-info', [ContactController::class, 'publicInfo']);
+Route::post('/contact-messages', [ContactController::class, 'storeMessage'])
+    ->middleware('throttle:10,1');
 
 // Locations
 Route::get('/locations/states', [PublicContentController::class, 'states']);
@@ -258,6 +267,10 @@ Route::middleware(['auth:sanctum', 'user.active'])->group(function () {
         '/my-event-registrations',
         [UserEventController::class, 'mine']
     );
+
+    Route::get('/my-event-proposals', [UserEventProposalController::class, 'index']);
+    Route::post('/event-proposals', [UserEventProposalController::class, 'store']);
+    Route::patch('/event-proposals/{event}', [UserEventProposalController::class, 'update']);
 
     Route::post(
         '/events/{event}/register',
@@ -460,6 +473,8 @@ Route::middleware([
         Route::middleware('admin.permission:events.manage')->group(function () {
 
             Route::get('/events', [AdminEventController::class, 'index']);
+            Route::get('/event-proposals', [AdminEventProposalController::class, 'index']);
+            Route::patch('/event-proposals/{event}/review', [AdminEventProposalController::class, 'review']);
 
             Route::get('/events/{event}', [AdminEventController::class, 'show']);
 
@@ -560,6 +575,15 @@ Route::middleware([
                 [WebsitePageController::class, 'publish']
             );
 
+            // Official Contact Info & Contact Messages Management
+            Route::get('/contact-info', [ContactController::class, 'adminInfo']);
+            Route::put('/contact-info', [ContactController::class, 'updateInfo']);
+            Route::get('/contact-messages', [ContactController::class, 'messagesIndex']);
+            Route::get('/contact-messages/{contactMessage}', [ContactController::class, 'showMessage']);
+            Route::patch('/contact-messages/{contactMessage}/read', [ContactController::class, 'markRead']);
+            Route::patch('/contact-messages/{contactMessage}/status', [ContactController::class, 'updateStatus']);
+            Route::delete('/contact-messages/{contactMessage}', [ContactController::class, 'destroyMessage']);
+
         });
 
 
@@ -656,6 +680,10 @@ Route::middleware([
             Route::get('/settings', [SystemSettingController::class, 'show']);
 
             Route::put('/settings', [SystemSettingController::class, 'update']);
+
+            Route::post('/settings/logo', [SystemSettingController::class, 'uploadLogo']);
+
+            Route::delete('/settings/logo', [SystemSettingController::class, 'resetLogo']);
 
         });
 

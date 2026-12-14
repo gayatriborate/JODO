@@ -28,6 +28,7 @@ import {
 } from '../services/userFeatures';
 
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const COMMUNITY_IMAGES = {
   default:
@@ -106,6 +107,7 @@ const isPaymentRequiredError = (error) => {
 export default function Communities() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t, intlLocale } = useLanguage();
 
   const [communities, setCommunities] = useState([]);
   const [categories, setCategories] = useState(['All']);
@@ -234,7 +236,7 @@ export default function Communities() {
     } catch (err) {
       setPaymentError(
         getErrorMessage(err) ||
-        'Unable to load payment details. Please try again.'
+        t('Unable to load payment details. Please try again.')
       );
     } finally {
       setPaymentSettingsLoading(false);
@@ -258,12 +260,12 @@ export default function Communities() {
     if (!paymentCommunity) return;
 
     if (!paymentScreenshot) {
-      setPaymentError('Please upload your payment screenshot.');
+      setPaymentError(t('Please upload your payment screenshot.'));
       return;
     }
 
     if (!transactionReference.trim()) {
-      setPaymentError('Please enter your UPI transaction reference.');
+      setPaymentError(t('Please enter your UPI transaction reference.'));
       return;
     }
 
@@ -283,7 +285,7 @@ formData.append('transaction_reference', transactionReference.trim());
         type: 'success',
         message:
           response.data?.message ||
-          'Payment submitted successfully. Waiting for admin approval.',
+          t('Payment submitted successfully. Waiting for admin approval.'),
       });
     } catch (err) {
       setPaymentError(getErrorMessage(err));
@@ -309,7 +311,7 @@ const toggleJoin = async (community) => {
   if (alreadyJoined) {
     setNotice({
       type: 'success',
-      message: `You have already joined ${community.name}. Open it from Your Active Communities on the Dashboard.`,
+      message: t('You have already joined {name}. Open it from Your Active Communities on the Dashboard.', { name: community.name }),
     });
     return;
   }
@@ -324,7 +326,7 @@ const toggleJoin = async (community) => {
 
     setNotice({
       type: 'success',
-      message: response.data?.message || `You have successfully joined ${community.name}.`,
+      message: response.data?.message || t('You have successfully joined {name}.', { name: community.name }),
     });
   } catch (err) {
     if (isPaymentRequiredError(err)) {
@@ -392,12 +394,12 @@ const toggleJoin = async (community) => {
           {community.featured && (
             <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-saffron-500 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-navy-950">
               <Star size={12} fill="currentColor" />
-              Featured
+              {t('Featured')}
             </span>
           )}
 
           <span className="absolute bottom-4 left-4 rounded-full border border-white/20 bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
-            {community.category}
+            {t(community.category)}
           </span>
         </div>
 
@@ -409,7 +411,7 @@ const toggleJoin = async (community) => {
 
             <div className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-navy-400">
               <Users size={15} />
-              {community.members.toLocaleString('en-IN')}
+              {community.members.toLocaleString(intlLocale)}
             </div>
           </div>
 
@@ -435,7 +437,7 @@ const toggleJoin = async (community) => {
               ) : (
                 <Users size={16} />
               )}
-              {isJoining ? 'Please wait...' : isJoined ? 'Joined' : 'Join Community'}
+              {isJoining ? t('Please wait...') : isJoined ? t('Joined') : t('Join Community')}
             </button>
           </div>
         </div>
@@ -454,29 +456,28 @@ const toggleJoin = async (community) => {
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-[10px] font-bold uppercase tracking-[2px] text-saffron-300">
               <Sparkles size={14} />
-              Discover Your Community
+              {t('Discover Your Community')}
             </span>
 
             <h1 className="mt-6 text-3xl font-extrabold leading-tight sm:text-5xl lg:text-6xl">
-              Find Your People.
+              {t('Find Your People.')}
               <span className="block text-saffron-400">
-                Build Your Community.
+                {t('Build Your Community.')}
               </span>
             </h1>
 
             <p className="mt-5 max-w-2xl text-sm leading-relaxed text-white/70 sm:text-base">
-              Connect with people who share your interests, exchange ideas,
-              participate in activities and grow together through JODO.
+              {t('Connect with people who share your interests, exchange ideas, participate in activities and grow together through JODO.')}
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-4 text-sm text-white/80">
               <div className="flex items-center gap-2">
                 <Users size={18} className="text-saffron-400" />
-                {communities.length} Communities
+                {t('{count} Communities', { count: communities.length })}
               </div>
               <div className="flex items-center gap-2">
                 <Sparkles size={18} className="text-saffron-400" />
-                Join Multiple Communities
+                {t('Join Multiple Communities')}
               </div>
             </div>
           </div>
@@ -507,7 +508,7 @@ const toggleJoin = async (community) => {
             <button
               type="button"
               onClick={() => setNotice(null)}
-              aria-label="Close notification"
+              aria-label={t('Close notification')}
             >
               <X size={18} />
             </button>
@@ -515,36 +516,40 @@ const toggleJoin = async (community) => {
         )}
 
         {error && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div className="mb-8 rounded-2xl border border-orange-200 bg-orange-50 p-5">
             {error}
             <button
               type="button"
               onClick={loadCommunities}
               className="ml-3 font-bold underline"
             >
-              Retry
+              {t('Retry')}
             </button>
           </div>
         )}
 
         {/* CURRENT MEMBERSHIPS */}
         {joinedCommunities.length > 0 && (
-          <div className="mb-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-            <p className="mb-4 text-xs font-bold uppercase tracking-wide text-emerald-700">
-              Your Active Communities
+          <div className="mb-8 rounded-2xl border border-orange-200 bg-orange-50 p-5">
+            <p className="mb-4 text-xs font-bold uppercase tracking-wide text-orange-700">
+              {t('Your Active Communities')}
             </p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {joinedCommunities.map((community) => (
                 <div key={community.id} className="flex items-center justify-between gap-3 rounded-xl bg-white p-4">
                   <div className="min-w-0">
-                    <h3 className="truncate font-extrabold text-emerald-950">{community.name}</h3>
-                    <p className="mt-1 text-xs text-emerald-700">{community.members} members</p>
+                    <h3 className="truncate font-extrabold text-orange-950">
+  {community.name}
+</h3>
+<p className="mt-1 text-xs text-orange-700">
+  {t('{count} members', { count: community.members })}
+</p>
                   </div>
                   <Link
                     to={`/community/${community.id}`}
-                    className="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                  className="shrink-0 rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-orange-400"
                   >
-                    Open
+                    {t('Open')}
                   </Link>
                 </div>
               ))}
@@ -556,10 +561,10 @@ const toggleJoin = async (community) => {
         <section className="mb-10">
           <div className="mb-5">
             <h2 className="text-2xl font-extrabold text-navy-900">
-              Explore Communities
+              {t('Explore Communities')}
             </h2>
             <p className="mt-2 text-sm text-navy-500">
-              Discover communities based on your interests.
+              {t('Discover communities based on your interests.')}
             </p>
           </div>
 
@@ -573,7 +578,7 @@ const toggleJoin = async (community) => {
                 type="text"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search communities..."
+                placeholder={t('Search communities...')}
                 className="w-full rounded-xl border border-navy-200 bg-[#fafbfe] py-3 pl-11 pr-4 text-sm text-navy-900 outline-none transition focus:border-saffron-500 focus:ring-2 focus:ring-saffron-100"
               />
             </div>
@@ -590,7 +595,7 @@ const toggleJoin = async (community) => {
                       : 'border border-navy-200 bg-white text-navy-600 hover:border-navy-400'
                   }`}
                 >
-                  {category}
+                  {t(category)}
                 </button>
               ))}
             </div>
@@ -602,7 +607,7 @@ const toggleJoin = async (community) => {
           <div className="flex min-h-[250px] flex-col items-center justify-center gap-3">
             <Loader2 size={32} className="animate-spin text-saffron-600" />
             <p className="text-sm font-medium text-navy-500">
-              Loading communities...
+              {t('Loading communities...')}
             </p>
           </div>
         ) : filteredCommunities.length === 0 ? (
@@ -611,10 +616,10 @@ const toggleJoin = async (community) => {
               <Search size={28} />
             </div>
             <h3 className="mt-5 text-lg font-extrabold text-navy-900">
-              No Communities Found
+              {t('No Communities Found')}
             </h3>
             <p className="mt-2 text-sm text-navy-500">
-              Try changing your search or selecting another category.
+              {t('Try changing your search or selecting another category.')}
             </p>
             <button
               type="button"
@@ -624,7 +629,7 @@ const toggleJoin = async (community) => {
               }}
               className="mt-5 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white hover:bg-navy-800"
             >
-              Clear Filters
+              {t('Clear Filters')}
             </button>
           </div>
         ) : (
@@ -638,10 +643,10 @@ const toggleJoin = async (community) => {
                   </div>
                   <div>
                     <h2 className="text-xl font-extrabold text-navy-900">
-                      Featured Communities
+                      {t('Featured Communities')}
                     </h2>
                     <p className="mt-1 text-xs text-navy-500">
-                      Explore highlighted communities on JODO.
+                      {t('Explore highlighted communities on JODO.')}
                     </p>
                   </div>
                 </div>
@@ -659,10 +664,10 @@ const toggleJoin = async (community) => {
               <section>
                 <div className="mb-6">
                   <h2 className="text-xl font-extrabold text-navy-900">
-                    All Communities
+                    {t('All Communities')}
                   </h2>
                   <p className="mt-1 text-xs text-navy-500">
-                    Find the right group and start connecting.
+                    {t('Find the right group and start connecting.')}
                   </p>
                 </div>
 
@@ -683,15 +688,14 @@ const toggleJoin = async (community) => {
               <div className="mb-3 flex items-center gap-2 text-saffron-400">
                 <Sparkles size={18} />
                 <span className="text-xs font-bold uppercase tracking-[2px]">
-                  Grow Together
+                  {t('Grow Together')}
                 </span>
               </div>
               <h2 className="text-2xl font-extrabold sm:text-3xl">
-                Be Part of Something Bigger
+                {t('Be Part of Something Bigger')}
               </h2>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/65">
-                Join a community, connect with members and make meaningful
-                contributions.
+                {t('Join a community, connect with members and make meaningful contributions.')}
               </p>
             </div>
 
@@ -703,7 +707,7 @@ const toggleJoin = async (community) => {
               }}
               className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-saffron-500 px-6 py-3.5 text-sm font-bold text-navy-950 transition hover:bg-saffron-400"
             >
-              Explore Communities
+              {t('Explore Communities')}
               <ArrowRight size={17} />
             </button>
           </div>
@@ -727,11 +731,11 @@ const toggleJoin = async (community) => {
                 <div className="flex items-center gap-2 text-saffron-400">
                   <CreditCard size={18} />
                   <span className="text-[10px] font-bold uppercase tracking-[2px]">
-                    Community Membership
+                    {t('Community Membership')}
                   </span>
                 </div>
                 <h2 className="mt-2 text-xl font-extrabold">
-                  Community Joining Payment
+                  {t('Community Joining Payment')}
                 </h2>
               </div>
 
@@ -740,7 +744,7 @@ const toggleJoin = async (community) => {
                 onClick={closePaymentModal}
                 disabled={paymentLoading}
                 className="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
-                aria-label="Close payment modal"
+                aria-label={t('Close payment modal')}
               >
                 <X size={21} />
               </button>
@@ -754,19 +758,17 @@ const toggleJoin = async (community) => {
                   </div>
 
                   <h3 className="mt-5 text-xl font-extrabold text-navy-900">
-                    Payment Submitted!
+                    {t('Payment Submitted!')}
                   </h3>
 
                   <p className="mt-3 text-sm leading-relaxed text-navy-500">
-                    Your payment details have been submitted for{' '}
-                    <strong>{paymentCommunity?.name}</strong>. Your membership
-                    will be activated after admin approval.
+                    {t('Your payment details have been submitted for {name}. Your membership will be activated after admin approval.', { name: paymentCommunity?.name || '' })}
                   </p>
 
                   <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                     <div className="flex items-center justify-center gap-2 font-bold">
                       <Clock size={17} />
-                      Status: Pending Approval
+                      {t('Status: Pending Approval')}
                     </div>
                   </div>
 
@@ -775,21 +777,21 @@ const toggleJoin = async (community) => {
                     onClick={closePaymentModal}
                     className="mt-6 w-full rounded-xl bg-navy-900 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-navy-800"
                   >
-                    Close
+                    {t('Close')}
                   </button>
                 </div>
               ) : paymentSettingsLoading ? (
                 <div className="flex min-h-[250px] flex-col items-center justify-center gap-3">
                   <Loader2 size={30} className="animate-spin text-saffron-600" />
                   <p className="text-sm text-navy-500">
-                    Loading payment details...
+                    {t('Loading payment details...')}
                   </p>
                 </div>
               ) : (
                 <>
                   <div className="rounded-xl border border-navy-100 bg-[#f8f9fc] p-4">
                     <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">
-                      Selected Community
+                      {t('Selected Community')}
                     </p>
                     <p className="mt-1 font-extrabold text-navy-900">
                       {paymentCommunity?.name}
@@ -798,24 +800,24 @@ const toggleJoin = async (community) => {
 
                   <div className="mt-5 text-center">
                     <p className="text-sm font-semibold text-navy-500">
-                      Community Joining Fee
+                      {t('Community Joining Fee')}
                     </p>
 
                     <p className="mt-1 text-4xl font-extrabold text-navy-900">
                       ₹
                       {Number(paymentSettings?.joining_fee || 0).toLocaleString(
-                        'en-IN'
+                        intlLocale
                       )}
                     </p>
 
                     <p className="mt-2 text-xs text-navy-400">
-                      Pay using any UPI application by scanning the QR code.
+                      {t('Pay using any UPI application by scanning the QR code.')}
                     </p>
                   </div>
 
                   <div className="mt-5 rounded-2xl border border-navy-100 p-4 text-center">
                     <p className="mb-3 text-sm font-bold text-navy-800">
-                      Scan Admin UPI QR Code
+                      {t('Scan Admin UPI QR Code')}
                     </p>
 
                     {paymentQr ? (
@@ -827,7 +829,7 @@ const toggleJoin = async (community) => {
                     ) : (
                       <div className="flex min-h-40 flex-col items-center justify-center gap-2 text-sm text-red-600">
                         <ImageIcon size={30} />
-                        Payment QR code is not available.
+                        {t('Payment QR code is not available.')}
                       </div>
                     )}
                   </div>
@@ -838,7 +840,7 @@ const toggleJoin = async (community) => {
                         htmlFor="transactionReference"
                         className="mb-2 block text-sm font-bold text-navy-800"
                       >
-                        UPI Transaction Reference / UTR
+                        {t('UPI Transaction Reference / UTR')}
                       </label>
 
                       <input
@@ -848,7 +850,7 @@ const toggleJoin = async (community) => {
                         onChange={(event) =>
                           setTransactionReference(event.target.value)
                         }
-                        placeholder="Enter transaction reference"
+                        placeholder={t('Enter transaction reference')}
                         required
                         className="w-full rounded-xl border border-navy-200 px-4 py-3 text-sm outline-none transition focus:border-saffron-500 focus:ring-2 focus:ring-saffron-100"
                       />
@@ -859,7 +861,7 @@ const toggleJoin = async (community) => {
                         htmlFor="paymentScreenshot"
                         className="mb-2 block text-sm font-bold text-navy-800"
                       >
-                        Upload Payment Screenshot
+                        {t('Upload Payment Screenshot')}
                       </label>
 
                       <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-navy-200 bg-[#fafbfe] px-4 py-6 text-center transition hover:border-saffron-400 hover:bg-saffron-50">
@@ -868,11 +870,11 @@ const toggleJoin = async (community) => {
                         <span className="mt-2 text-sm font-bold text-navy-700">
                           {paymentScreenshot
                             ? paymentScreenshot.name
-                            : 'Choose payment screenshot'}
+                            : t('Choose payment screenshot')}
                         </span>
 
                         <span className="mt-1 text-xs text-navy-400">
-                          JPG, PNG or JPEG
+                          {t('JPG, PNG or JPEG')}
                         </span>
 
                         <input
@@ -899,9 +901,7 @@ const toggleJoin = async (community) => {
                     )}
 
                     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
-                      Please verify your payment before submitting. Your
-                      community membership will remain pending until the admin
-                      approves your payment.
+                      {t('Please verify your payment before submitting. Your community membership will remain pending until the admin approves your payment.')}
                     </div>
 
                     <button
@@ -916,12 +916,12 @@ const toggleJoin = async (community) => {
                       {paymentLoading ? (
                         <>
                           <Loader2 size={18} className="animate-spin" />
-                          Submitting...
+                          {t('Submitting...')}
                         </>
                       ) : (
                         <>
                           <CheckCircle2 size={18} />
-                          Submit Payment for Approval
+                          {t('Submit Payment for Approval')}
                         </>
                       )}
                     </button>

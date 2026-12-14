@@ -9,7 +9,9 @@ use App\Models\District;
 use App\Models\Role;
 use App\Models\State;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -428,6 +430,108 @@ class AdminManagementSettingsTest extends TestCase
             ->deleteJson("/api/admin/admins/{$moderator->id}")
             ->assertOk();
         $this->assertDatabaseMissing('admins', ['id' => $moderator->id]);
+    }
+
+    public function test_super_admin_can_upload_replace_and_reset_dynamic_website_logo(): void
+    {
+        Storage::fake('public');
+
+        $super = $this->createAdmin('super-admin', 'logo-super@example.test');
+
+        $this->getJson('/api/site-branding')
+            ->assertOk()
+            ->assertJsonPath('platform_name', 'JODO')
+            ->assertJsonPath('logo_url', null);
+
+        // Unsupported file type must fail validation
+        $invalidFile = UploadedFile::fake()->create('logo.pdf', 100, 'application/pdf');
+        $this->actingAs($super, 'sanctum')
+            ->post('/api/admin/settings/logo', ['logo' => $invalidFile], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['logo']);
+
+        // Upload initial logo
+        $firstLogo = UploadedFile::fake()->image('jodo-logo-1.png', 200, 80);
+        $firstUpload = $this->actingAs($super, 'sanctum')
+            ->post('/api/admin/settings/logo', ['logo' => $firstLogo], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Website logo updated successfully.');
+
+        $firstPath = $firstUpload->json('settings.logo_path');
+        $firstUrl = $firstUpload->json('logo_url');
+        $this->assertNotEmpty($firstPath);
+        $this->assertStringContainsString('/storage/', (string) $firstUrl);
+        Storage::disk('public')->assertExists($firstPath);
+
+        $this->getJson('/api/site-branding')
+            ->assertOk()
+            ->assertJsonPath('logo_url', $firstUrl);
+
+        // Replace existing logo and ensure old file is cleaned up
+        $secondLogo = UploadedFile::fake()->image('jodo-logo-2.png', 220, 90);
+        $secondUpload = $this->actingAs($super, 'sanctum')
+            ->post('/api/admin/settings/logo', ['logo' => $secondLogo], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $secondPath = $secondUpload->json('settings.logo_path');
+        $secondUrl = $secondUpload->json('logo_url');
+        $this->assertNotSame($firstPath, $secondPath);
+        Storage::disk('public')->assertMissing($firstPath);
+        Storage::disk('public')->assertExists($secondPath);
+
+        $this->getJson('/api/site-branding')
+            ->assertOk()
+            ->assertJsonPath('logo_url', $secondUrl);
+
+        // Reset back to default built-in JODO logo
+        $this->actingAs($super, 'sanctum')
+            ->deleteJson('/api/admin/settings/logo')
+            ->assertOk()
+            ->assertJsonPath('logo_url', null)
+            ->assertJsonPath('message', 'Default JODO logo restored.');
+
+        Storage::disk('public')->assertMissing($secondPath);
+
+        $this->getJson('/api/site-branding')
+            ->assertOk()
+            ->assertJsonPath('logo_url', null);
+    }
+
+    public function test_only_super_admin_can_upload_or_reset_website_logo(): void
+    {
+        Storage::fake('public');
+
+        $national = $this->createScopedAdmin('national-administrator', 'logo-national@example.test');
+        $state = State::create(['name' => 'Logo State', 'code' => 'LGS']);
+        $stateAdmin = $this->createScopedAdmin('state-administrator', 'logo-state@example.test', $state->id);
+        $citizen = User::factory()->create();
+
+        $logo = UploadedFile::fake()->image('unauthorized-logo.png', 160, 60);
+
+        $this->postJson('/api/admin/settings/logo', ['logo' => $logo])
+            ->assertUnauthorized();
+        $this->deleteJson('/api/admin/settings/logo')
+            ->assertUnauthorized();
+
+        $this->actingAs($citizen, 'sanctum')
+            ->post('/api/admin/settings/logo', ['logo' => $logo], ['Accept' => 'application/json'])
+            ->assertForbidden();
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($national, 'sanctum')
+            ->post('/api/admin/settings/logo', ['logo' => $logo], ['Accept' => 'application/json'])
+            ->assertForbidden();
+        $this->actingAs($national, 'sanctum')
+            ->deleteJson('/api/admin/settings/logo')
+            ->assertForbidden();
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($stateAdmin, 'sanctum')
+            ->post('/api/admin/settings/logo', ['logo' => $logo], ['Accept' => 'application/json'])
+            ->assertForbidden();
+        $this->actingAs($stateAdmin, 'sanctum')
+            ->deleteJson('/api/admin/settings/logo')
+            ->assertForbidden();
     }
 
     private function createScopedAdmin(

@@ -278,6 +278,34 @@ class AdditionalJodoModulesTest extends TestCase
             ->assertJsonPath('page.content.hero_stats.0.value', 'auto');
     }
 
+    public function test_seeded_website_pages_have_english_defaults_and_empty_pages_return_empty_content(): void
+    {
+        foreach (['home', 'about'] as $slug) {
+            $content = $this->getJson("/api/website-pages/{$slug}")
+                ->assertOk()
+                ->json('page.content');
+
+            $encoded = json_encode($content, JSON_UNESCAPED_UNICODE);
+            $this->assertDoesNotMatchRegularExpression('/[\x{0900}-\x{097F}]/u', (string) $encoded);
+        }
+
+        $this->getJson('/api/website-pages/home')
+            ->assertJsonPath('page.content.hero_title', "Let's Connect India.")
+            ->assertJsonPath('page.content.about_heading', 'What is JODO?');
+
+        $this->getJson('/api/website-pages/about')
+            ->assertJsonPath('page.content.meaning_title', 'What JODO Means')
+            ->assertJsonPath('page.content.cta_title', "Let's Connect India.");
+
+        DB::table('website_pages')->where('slug', 'about')->update([
+            'published_content' => json_encode([]),
+        ]);
+
+        $this->getJson('/api/website-pages/about')
+            ->assertOk()
+            ->assertJsonPath('page.content', []);
+    }
+
     public function test_operational_reports_use_date_filters_and_coordinator_scope_and_export_csv(): void
     {
         $assigned = Community::create([

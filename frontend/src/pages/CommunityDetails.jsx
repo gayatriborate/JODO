@@ -17,11 +17,12 @@
     getEvents,
     getMyCommunity,
     getMyEventRegistrations,
-    registerForEvent,
   } from '../services/userFeatures';
   import { useAuth } from '../context/AuthContext';
+  import { useLanguage } from '../context/LanguageContext';
   import CommunityChat from './CommunityChat';
   import CommunityAnnouncementList from '../components/common/CommunityAnnouncementList';
+  import EventRegistrationFormModal from '../components/events/EventRegistrationFormModal';
 
   const COMMUNITY_IMAGES = {
     'Agriculture & Rural': '/images/community/agriculture.jpg',
@@ -49,12 +50,14 @@
   export default function CommunityDetails() {
     const { id } = useParams();
     const { user } = useAuth();
+    const { t, intlLocale } = useLanguage();
 
     const [community, setCommunity] = useState(null);
     const [related, setRelated] = useState([]);
     const [activities, setActivities] = useState([]);
     const [registeredEventIds, setRegisteredEventIds] = useState(new Set());
-    const [eventActionId, setEventActionId] = useState(null);
+    const [registrationOpen, setRegistrationOpen] = useState(false);
+    const [registrationEvent, setRegistrationEvent] = useState(null);
     const [eventMessage, setEventMessage] = useState('');
 
     const [loading, setLoading] = useState(true);
@@ -237,34 +240,32 @@ useEffect(() => {
 
 
 
-    const handleEventRegistration = async (eventId) => {
-      if (registeredEventIds.has(String(eventId))) {
-        setEventMessage('You are already registered for this event.');
+    const handleEventRegistration = (event) => {
+      if (!user) {
+        setEventMessage(t('Please log in to register for this event.'));
         return;
       }
 
-      try {
-        setEventActionId(eventId);
-        setEventMessage('');
-        await registerForEvent(eventId);
-        setRegisteredEventIds((current) => {
-          const next = new Set(current);
-          next.add(String(eventId));
-          return next;
-        });
-        setEventMessage('Event registration successful.');
-      } catch (requestError) {
-        setEventMessage(
-          requestError.response?.data?.message ||
-          'Unable to register for this event.'
-        );
-      } finally {
-        setEventActionId(null);
+      if (registeredEventIds.has(String(event.id))) {
+        setEventMessage(t('You are already registered for this event.'));
+        return;
       }
+
+      setRegistrationEvent(event);
+      setRegistrationOpen(true);
+    };
+
+    const handleEventRegistrationSuccess = (event) => {
+      setRegisteredEventIds((current) => {
+        const next = new Set(current);
+        next.add(String(event.id));
+        return next;
+      });
+      setEventMessage(t('Event registration successful.'));
     };
 
     const formatDate = (date) =>
-      new Date(date).toLocaleDateString('en-IN', {
+      new Date(date).toLocaleDateString(intlLocale, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -273,7 +274,7 @@ useEffect(() => {
     if (loading || membershipLoading) {
       return (
         <div className="min-h-screen flex items-center justify-center text-navy-600">
-          Loading community...
+          {t('Loading community...')}
         </div>
       );
     }
@@ -284,14 +285,14 @@ useEffect(() => {
           <div className="max-w-lg text-center">
             <EmptyState
               icon="🔒"
-              title="Community Not Available"
-              message={error || 'Unable to load this community.'}
+              title={t('Community Not Available')}
+              message={error || t('Unable to load this community.')}
             />
             <Link
               to="/communities"
               className="mt-5 inline-flex rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white"
             >
-              Back to All Communities
+              {t('Back to All Communities')}
             </Link>
           </div>
         </div>
@@ -304,14 +305,14 @@ useEffect(() => {
           <div className="max-w-lg text-center">
             <EmptyState
               icon="🔒"
-              title="Community Access Required"
-              message="Join this community to view its dashboard."
+              title={t('Community Access Required')}
+              message={t('Join this community to view its dashboard.')}
             />
             <Link
               to="/communities"
               className="mt-5 inline-flex rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white"
             >
-              Back to All Communities
+              {t('Back to All Communities')}
             </Link>
           </div>
         </div>
@@ -351,7 +352,7 @@ useEffect(() => {
               className="inline-flex items-center gap-2 text-white/75 hover:text-white text-sm font-medium transition-colors mb-10"
             >
               <ArrowLeft className="w-4 h-4" />
-              Back to Communities
+              {t('Back to Communities')}
             </Link>
 
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
@@ -361,7 +362,7 @@ useEffect(() => {
                 </div>
 
                 <span className="inline-flex items-center rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-200 px-4 py-1.5 text-xs sm:text-sm font-semibold mb-4">
-                  {community.category}
+                  {t(community.category)}
                 </span>
 
                 <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight">
@@ -371,13 +372,13 @@ useEffect(() => {
                 <div className="flex items-center gap-2 text-white/80 mt-5">
                   <Users className="w-5 h-5 text-orange-400" />
                   <span className="font-medium">
-                    {Number(memberCount).toLocaleString('en-IN')} members
+                    {t('{count} members', { count: Number(memberCount).toLocaleString(intlLocale) })}
                   </span>
                 </div>
               </div>
 
               <span className="shrink-0 rounded-2xl bg-green-600 px-7 py-3.5 text-sm font-bold text-white shadow-xl">
-                ✓ Joined Community
+                {t('✓ Joined Community')}
               </span>
             </div>
           </div>
@@ -395,7 +396,7 @@ useEffect(() => {
             <div
               className="flex gap-2 overflow-x-auto"
               role="tablist"
-              aria-label="Community sections"
+              aria-label={t('Community sections')}
             >
               {tabs.map(({ id: tabId, label, icon: Icon }) => (
                 <button
@@ -411,7 +412,7 @@ useEffect(() => {
                   }`}
                 >
                   <Icon className="w-4 h-4" />
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -421,10 +422,10 @@ useEffect(() => {
             <section>
               <div className="mb-6">
                 <span className="text-orange-600 text-xs font-bold uppercase tracking-widest">
-                  Community Overview
+                  {t('Community Overview')}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#10243d] mt-2">
-                  About Community
+                  {t('About Community')}
                 </h2>
               </div>
 
@@ -445,12 +446,12 @@ useEffect(() => {
 
                     <div className="flex flex-wrap gap-3 mt-6">
                       <span className="bg-orange-50 text-orange-700 rounded-full px-4 py-2 text-sm font-semibold">
-                        {community.category}
+                        {t(community.category)}
                       </span>
 
                       <span className="bg-slate-50 text-slate-600 rounded-full px-4 py-2 text-sm flex items-center gap-2">
                         <Users className="w-4 h-4" />
-                        {Number(memberCount).toLocaleString('en-IN')} members
+                        {t('{count} members', { count: Number(memberCount).toLocaleString(intlLocale) })}
                       </span>
                     </div>
                   </div>
@@ -463,13 +464,13 @@ useEffect(() => {
             <section>
               <div className="mb-6">
                 <span className="text-orange-600 text-xs font-bold uppercase tracking-widest">
-                  Community Conversations
+                  {t('Community Conversations')}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#10243d] mt-2">
-                  Community Discussions
+                  {t('Community Discussions')}
                 </h2>
                 <p className="text-slate-500 mt-2">
-                  Connect, share ideas and discuss topics with your community.
+                  {t('Connect, share ideas and discuss topics with your community.')}
                 </p>
               </div>
 
@@ -484,13 +485,13 @@ useEffect(() => {
             <section>
               <div className="mb-6">
                 <span className="text-orange-600 text-xs font-bold uppercase tracking-widest">
-                  Events & Programs
+                  {t('Events & Programs')}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#10243d] mt-2">
-                  Community Activities
+                  {t('Community Activities')}
                 </h2>
                 <p className="text-slate-500 mt-2">
-                  Take part in events, workshops and community initiatives.
+                  {t('Take part in events, workshops and community initiatives.')}
                 </p>
               </div>
 
@@ -503,8 +504,8 @@ useEffect(() => {
               {activities.length === 0 ? (
                 <EmptyState
                   icon="📅"
-                  title="No published events"
-                  message="There are no published events for this community yet."
+                  title={t('No published events')}
+                  message={t('There are no published events for this community yet.')}
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -535,7 +536,7 @@ useEffect(() => {
                         {event.starts_at && (
                           <span>
                             {' • '}
-                            {new Date(event.starts_at).toLocaleTimeString('en-IN', {
+                            {new Date(event.starts_at).toLocaleTimeString(intlLocale, {
                               hour: 'numeric',
                               minute: '2-digit',
                             })}
@@ -545,27 +546,26 @@ useEffect(() => {
 
                       {event.venue && (
                         <div className="mt-2 text-sm text-slate-500">
-                          Venue: {event.venue}
+                          {t('Venue: {venue}', { venue: event.venue })}
                         </div>
                       )}
 
                       <p className="text-slate-600 mt-4 leading-relaxed">
-                        {event.description || 'No event description provided.'}
+                        {event.description || t('No event description provided.')}
                       </p>
 
                       <div className="mt-5 pt-4 border-t border-slate-100">
                         {registeredEventIds.has(String(event.id)) ? (
                           <span className="inline-flex rounded-xl bg-green-50 px-4 py-2 text-sm font-bold text-green-700">
-                            ✓ Registered
+                            {t('✓ Registered')}
                           </span>
                         ) : (
                           <button
                             type="button"
-                            disabled={eventActionId === event.id}
-                            onClick={() => handleEventRegistration(event.id)}
+                            onClick={() => handleEventRegistration(event)}
                             className="rounded-xl bg-[#10243d] px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-60"
                           >
-                            {eventActionId === event.id ? 'Registering...' : 'Register'}
+                            {t('Register')}
                           </button>
                         )}
                       </div>
@@ -580,15 +580,15 @@ useEffect(() => {
             <section className="pt-4">
               <div className="mb-7">
                 <span className="text-orange-600 text-xs font-bold uppercase tracking-widest">
-                  Discover More
+                  {t('Discover More')}
                 </span>
 
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#10243d] mt-2">
-                  Related Communities
+                  {t('Related Communities')}
                 </h2>
 
                 <p className="text-slate-500 mt-2">
-                  Explore more communities connected to your interests.
+                  {t('Explore more communities connected to your interests.')}
                 </p>
               </div>
 
@@ -610,7 +610,7 @@ useEffect(() => {
                       <div className="absolute inset-0 bg-gradient-to-t from-[#071629]/80 via-transparent to-black/10" />
 
                       <span className="absolute top-3 left-3 bg-white/90 text-[#10243d] text-xs font-semibold px-3 py-1.5 rounded-full">
-                        {item.category}
+                        {t(item.category)}
                       </span>
 
                       <span className="absolute bottom-3 right-3 w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/20 flex items-center justify-center text-2xl">
@@ -626,11 +626,11 @@ useEffect(() => {
                       <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-100">
                         <span className="flex items-center gap-1.5 text-sm text-slate-500">
                           <Users className="w-4 h-4" />
-                          {Number(item.memberships_count ?? item.members ?? 0).toLocaleString('en-IN')}
+                          {Number(item.memberships_count ?? item.members ?? 0).toLocaleString(intlLocale)}
                         </span>
 
                         <span className="flex items-center gap-1 text-sm font-bold text-orange-600 group-hover:gap-2 transition-all">
-                          Explore
+                          {t('Explore')}
                           <ArrowRight className="w-4 h-4" />
                         </span>
                       </div>
@@ -648,24 +648,31 @@ useEffect(() => {
             <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
               <div>
                 <span className="text-orange-400 text-sm font-bold uppercase tracking-wider">
-                  Be Part of the Community
+                  {t('Be Part of the Community')}
                 </span>
 
                 <h2 className="text-2xl sm:text-3xl font-extrabold mt-2">
-                  Your Voice Matters
+                  {t('Your Voice Matters')}
                 </h2>
 
                 <p className="text-slate-300 mt-3 max-w-xl">
-                  Connect with people, share ideas and make a meaningful difference together.
+                  {t('Connect with people, share ideas and make a meaningful difference together.')}
                 </p>
               </div>
 
               <span className="shrink-0 rounded-xl bg-green-600 px-7 py-3 font-bold text-white">
-                ✓ Joined Community
+                {t('✓ Joined Community')}
               </span>
             </div>
           </section>
         </div>
+        <EventRegistrationFormModal
+          isOpen={registrationOpen}
+          onClose={() => setRegistrationOpen(false)}
+          event={registrationEvent}
+          user={user}
+          onSuccess={handleEventRegistrationSuccess}
+        />
       </div>
     );
   }

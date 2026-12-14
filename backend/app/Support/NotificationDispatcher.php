@@ -9,6 +9,7 @@ use App\Models\CivicIssue;
 use App\Models\Community;
 use App\Models\CommunityJoinPayment;
 use App\Models\CommunityMember;
+use App\Models\ContactMessage;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\SystemSetting;
@@ -308,6 +309,62 @@ class NotificationDispatcher
         );
     }
 
+    public static function eventProposalSubmitted(Event $event, User $user): void
+    {
+        self::notifyAdmins(
+            AdminPermissions::EVENTS_MANAGE,
+            'Event Proposal Pending Review',
+            sprintf('%s submitted "%s" for approval.', $user->name, $event->title),
+            'event',
+            [
+                'entity_type' => 'event',
+                'entity_id' => $event->id,
+                'user_id' => $user->id,
+                'approval_status' => 'pending',
+            ],
+            fn (Admin $admin): bool => AdminScope::canReviewEventProposal($admin, $event),
+            'event_notifications'
+        );
+    }
+
+    public static function eventProposalReviewed(
+        Event $event,
+        User $user,
+        string $status,
+        ?string $feedback = null
+    ): void {
+        $title = match ($status) {
+            'approved' => 'Event Proposal Approved',
+            'rejected' => 'Event Proposal Rejected',
+            'changes_requested' => 'Changes Requested for Event',
+            default => 'Event Proposal Updated',
+        };
+
+        $message = match ($status) {
+            'approved' => sprintf('Your event "%s" has been approved and published.', $event->title),
+            'rejected' => sprintf('Your event "%s" was not approved.', $event->title),
+            'changes_requested' => sprintf('Please update your event "%s" and resubmit it.', $event->title),
+            default => sprintf('The review status of "%s" has changed.', $event->title),
+        };
+
+        if ($feedback) {
+            $message .= ' Feedback: ' . $feedback;
+        }
+
+        self::notifyUser(
+            $user,
+            $title,
+            $message,
+            'event',
+            [
+                'entity_type' => 'event',
+                'entity_id' => $event->id,
+                'approval_status' => $status,
+            ],
+            'event_notifications'
+        );
+    }
+
     public static function eventRegistered(Event $event, User $user): void
     {
         self::notifyUser(
@@ -562,6 +619,21 @@ class NotificationDispatcher
             fn (Admin $viewer): bool => self::canViewAdminNotification($viewer, $targetAdmin),
             'admin_activity_notifications',
             $actor->id
+        );
+    }
+
+    public static function contactMessageSubmitted(ContactMessage $contactMessage): void
+    {
+        self::notifyAdmins(
+            AdminPermissions::WEBSITE_MANAGE,
+            'New Contact Message',
+            sprintf('%s submitted a contact inquiry: %s', $contactMessage->name, $contactMessage->subject),
+            'contact_message',
+            [
+                'entity_type' => 'contact_message',
+                'entity_id' => $contactMessage->id,
+            ],
+            fn (Admin $admin): bool => $admin->role?->slug === 'super-admin'
         );
     }
 

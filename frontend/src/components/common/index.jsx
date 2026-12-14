@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 
 /* ─── Page Header (hero-style page title) ─── */
 export function PageHeader({ title, hindi, subtitle }) {
@@ -42,23 +43,26 @@ export function SectionHeader({ title, subtitle, center, children }) {
 
 /* ─── Search Bar ─── */
 export function SearchBar({ value, onChange, placeholder = 'Search...', label = 'Search' }) {
+  const { t } = useLanguage();
+  const translatedPlaceholder = t(placeholder);
+  const translatedLabel = t(label);
   return (
     <div className="relative">
-      <label className="sr-only" htmlFor={`search-${placeholder}`}>{label}</label>
+      <label className="sr-only" htmlFor={`search-${placeholder}`}>{translatedLabel}</label>
       <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-navy-400" />
       <input
         id={`search-${placeholder}`}
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
+        placeholder={translatedPlaceholder}
         className="input-field !pl-11 !pr-10"
       />
       {value && (
         <button
           type="button"
           onClick={() => onChange('')}
-          aria-label="Clear search"
+          aria-label={t('Clear search')}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-navy-400 hover:text-navy-600 cursor-pointer"
         >
           <X className="w-4 h-4" />
@@ -70,8 +74,9 @@ export function SearchBar({ value, onChange, placeholder = 'Search...', label = 
 
 /* ─── Filter Tabs ─── */
 export function FilterTabs({ categories, active, onChange, label = 'Filters' }) {
+  const { t } = useLanguage();
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t(label)}>
       {categories.map((cat) => (
         <button
           type="button"
@@ -84,7 +89,7 @@ export function FilterTabs({ categories, active, onChange, label = 'Filters' }) 
               : 'border border-navy-100 bg-white text-navy-700 hover:border-saffron-300'
           }`}
         >
-          {cat}
+          {t(cat)}
         </button>
       ))}
     </div>
@@ -93,6 +98,7 @@ export function FilterTabs({ categories, active, onChange, label = 'Filters' }) 
 
 /* ─── Status Badge ─── */
 export function StatusBadge({ status }) {
+  const { t } = useLanguage();
   const colors = {
     Open: 'bg-saffron-100 text-saffron-800',
     Submitted: 'bg-navy-100 text-navy-800',
@@ -110,7 +116,7 @@ export function StatusBadge({ status }) {
   };
   return (
     <span className={`badge ${colors[status] || 'bg-navy-100 text-navy-600'}`}>
-      {status}
+      {t(status)}
     </span>
   );
 }
@@ -128,10 +134,11 @@ export function EmptyState({ icon, title, message, action }) {
 }
 
 export function ClearFilters({ visible, onClear }) {
+  const { t } = useLanguage();
   if (!visible) return null;
   return (
     <button type="button" onClick={onClear} className="text-sm font-semibold text-saffron-700 hover:text-saffron-800 cursor-pointer">
-      Clear filters
+      {t('Clear filters')}
     </button>
   );
 }
@@ -142,6 +149,7 @@ export function FieldError({ message }) {
 }
 
 export function PasswordStrength({ password }) {
+  const { t } = useLanguage();
   if (!password) return null;
   const score = [
     password.length >= 6,
@@ -150,7 +158,7 @@ export function PasswordStrength({ password }) {
     /\d/.test(password),
     /[^A-Za-z0-9]/.test(password),
   ].filter(Boolean).length;
-  const label = score <= 2 ? 'Weak' : score <= 3 ? 'Fair' : 'Strong';
+  const label = score <= 2 ? t('Weak') : score <= 3 ? t('Fair') : t('Strong');
   const tone = score <= 2 ? 'bg-red-500' : score <= 3 ? 'bg-saffron-500' : 'bg-growth-500';
   return (
     <div className="mt-2" aria-live="polite">
@@ -159,7 +167,7 @@ export function PasswordStrength({ password }) {
           <span key={index} className={`h-1.5 flex-1 rounded-full ${index < score ? tone : 'bg-navy-100'}`} />
         ))}
       </div>
-      <p className="mt-1 text-xs text-navy-500">Password strength: {label}</p>
+      <p className="mt-1 text-xs text-navy-500">{t('Password strength: {label}', { label })}</p>
     </div>
   );
 }
@@ -190,6 +198,7 @@ export function useListReady() {
 
 /* ─── Modal ─── */
 export function Modal({ isOpen, onClose, title, children }) {
+  const { t } = useLanguage();
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKeyDown = (event) => {
@@ -205,7 +214,7 @@ export function Modal({ isOpen, onClose, title, children }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button
         type="button"
-        aria-label="Close dialog"
+        aria-label={t('Close dialog')}
         className="absolute inset-0 bg-navy-900/45"
         onClick={onClose}
       />
@@ -221,7 +230,7 @@ export function Modal({ isOpen, onClose, title, children }) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={t('Close dialog')}
             className="w-8 h-8 rounded-lg flex items-center justify-center text-navy-400 hover:text-navy-700 hover:bg-navy-50 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />

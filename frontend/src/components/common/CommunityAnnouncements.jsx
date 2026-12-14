@@ -10,6 +10,7 @@ import {
   deleteAdminCommunityAnnouncement,
 } from '../../services/auth';
 import { resolveMediaUrl } from '../../services/userFeatures';
+import { useLanguage } from '../../context/LanguageContext';
 
 const MAX_ANNOUNCEMENT_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_ANNOUNCEMENT_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -72,6 +73,7 @@ import {
 } from 'lucide-react';
 
 export default function CommunityAnnouncementManager({ communityId }) {
+  const { t, intlLocale } = useLanguage();
   const [canManage, setCanManage] = useState(false);
 
   const [announcements, setAnnouncements] = useState([]);
@@ -108,8 +110,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
       setAnnouncements(Array.isArray(records) ? records : []);
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-        'Unable to load announcements.'
+        t(err.response?.data?.message || 'Unable to load announcements.')
       );
     } finally {
       setLoading(false);
@@ -138,14 +139,14 @@ export default function CommunityAnnouncementManager({ communityId }) {
     e.preventDefault();
 
     if (!form.title.trim() || !form.description.trim()) {
-      setError('Please enter title and description.');
+      setError(t('Please enter title and description.'));
       return;
     }
 
     if (form.image) {
       const imageValidationError = validateAnnouncementImageFile(form.image);
       if (imageValidationError) {
-        setError(imageValidationError);
+        setError(t(imageValidationError));
         return;
       }
     }
@@ -186,7 +187,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
       resetForm();
       await loadAnnouncements();
     } catch (err) {
-      setError(getAnnouncementUploadErrorMessage(err, Boolean(form.image)));
+      setError(t(getAnnouncementUploadErrorMessage(err, Boolean(form.image))));
     } finally {
       setSaving(false);
     }
@@ -225,8 +226,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
       await loadAnnouncements();
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-        'Unable to update announcement status.'
+        t(err.response?.data?.message || 'Unable to update announcement status.')
       );
     } finally {
       setActionId(null);
@@ -250,8 +250,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
       await loadAnnouncements();
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-        'Unable to update pin status.'
+        t(err.response?.data?.message || 'Unable to update pin status.')
       );
     } finally {
       setActionId(null);
@@ -261,7 +260,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
   // Delete announcement.
   const handleDelete = async (item) => {
     const confirmed = window.confirm(
-      'Are you sure you want to delete this announcement?'
+      t('Are you sure you want to delete this announcement?')
     );
 
     if (!confirmed) return;
@@ -278,8 +277,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
       await loadAnnouncements();
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-        'Unable to delete announcement.'
+        t(err.response?.data?.message || 'Unable to delete announcement.')
       );
     } finally {
       setActionId(null);
@@ -290,7 +288,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
     return (
       <div className="flex justify-center items-center py-12 text-slate-500">
         <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="ml-2">Loading announcements...</span>
+        <span className="ml-2">{t('Loading announcements...')}</span>
       </div>
     );
   }
@@ -301,15 +299,15 @@ export default function CommunityAnnouncementManager({ communityId }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <span className="text-orange-600 text-xs font-bold uppercase tracking-widest">
-            Community Updates
+            {t('Community Updates')}
           </span>
 
           <h2 className="text-2xl sm:text-3xl font-extrabold text-[#10243d] mt-2">
-            Announcements
+            {t('Announcements')}
           </h2>
 
           <p className="text-slate-500 mt-2">
-            Important updates and news from the community.
+            {t('Important updates and news from the community.')}
           </p>
         </div>
 
@@ -324,7 +322,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#10243d] px-5 py-3 text-sm font-bold text-white hover:bg-orange-600 transition"
           >
             <Plus className="w-4 h-4" />
-            Create Announcement
+            {t('Create Announcement')}
           </button>
         )}
       </div>
@@ -337,7 +335,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
           <button
             type="button"
             onClick={() => setError('')}
-            aria-label="Close error"
+            aria-label={t('Close error')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -352,14 +350,14 @@ export default function CommunityAnnouncementManager({ communityId }) {
         >
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-lg font-bold text-[#10243d]">
-              {editingId ? 'Edit Announcement' : 'New Announcement'}
+              {editingId ? t('Edit Announcement') : t('New Announcement')}
             </h3>
 
             <button
               type="button"
               onClick={resetForm}
               className="text-slate-500 hover:text-red-600"
-              aria-label="Close form"
+              aria-label={t('Close form')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -367,7 +365,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
 
           <div>
             <label className="block text-sm font-semibold mb-2">
-              Title
+              {t('Title')}
             </label>
 
             <input
@@ -379,7 +377,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
                   title: e.target.value,
                 }))
               }
-              placeholder="Announcement title"
+              placeholder={t('Announcement title')}
               maxLength={255}
               required
               className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-orange-500"
@@ -388,7 +386,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
 
           <div>
             <label className="block text-sm font-semibold mb-2">
-              Description
+              {t('Description')}
             </label>
 
             <textarea
@@ -399,7 +397,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
                   description: e.target.value,
                 }))
               }
-              placeholder="Write announcement details..."
+              placeholder={t('Write announcement details...')}
               rows={5}
               required
               className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-orange-500"
@@ -408,7 +406,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
 
           <div>
             <label className="block text-sm font-semibold mb-2">
-              Image (optional)
+              {t('Image (optional)')}
             </label>
 
             <input
@@ -426,7 +424,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
 
                 const validationError = validateAnnouncementImageFile(file);
                 if (validationError) {
-                  setError(validationError);
+                  setError(t(validationError));
                   e.target.value = '';
                   setForm((prev) => ({
                     ...prev,
@@ -444,13 +442,13 @@ export default function CommunityAnnouncementManager({ communityId }) {
               className="w-full text-sm"
             />
             <p className="mt-1 text-xs text-slate-500">
-              Supported formats: JPG, JPEG, PNG, WEBP. Maximum size: 5 MB.
+              {t('Supported formats: JPG, JPEG, PNG, WEBP. Maximum size: 5 MB.')}
             </p>
           </div>
 
           <div>
             <label className="block text-sm font-semibold mb-2">
-              PDF Attachment (optional)
+              {t('PDF Attachment (optional)')}
             </label>
 
             <input
@@ -477,10 +475,10 @@ export default function CommunityAnnouncementManager({ communityId }) {
               )}
 
               {saving
-                ? 'Saving...'
+                ? t('Saving...')
                 : editingId
-                  ? 'Update Announcement'
-                  : 'Save Draft'}
+                  ? t('Update Announcement')
+                  : t('Save Draft')}
             </button>
 
             {!editingId && (
@@ -490,7 +488,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
                 onClick={(event) => handleSubmit(event, 'published')}
                 className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-white font-bold disabled:opacity-60"
               >
-                Publish
+                {t('Publish')}
               </button>
             )}
 
@@ -500,7 +498,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
               disabled={saving}
               className="rounded-xl bg-slate-100 px-6 py-3 text-slate-700 font-semibold"
             >
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </form>
@@ -512,13 +510,13 @@ export default function CommunityAnnouncementManager({ communityId }) {
           <Megaphone className="w-12 h-12 mx-auto text-orange-500 mb-4" />
 
           <h3 className="text-lg font-bold text-[#10243d]">
-            No announcements available
+            {t('No announcements available')}
           </h3>
 
           <p className="text-slate-500 mt-2">
             {canManage
-              ? 'Create the first announcement for this community.'
-              : 'There are no published announcements for this community yet.'}
+              ? t('Create the first announcement for this community.')
+              : t('There are no published announcements for this community yet.')}
           </p>
         </div>
       ) : (
@@ -533,7 +531,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
                 {Boolean(item.is_pinned) && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 text-orange-700 px-3 py-1 text-xs font-bold">
                     <Pin className="w-3 h-3" />
-                    Pinned
+                    {t('Pinned')}
                   </span>
                 )}
 
@@ -545,7 +543,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
                         : 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    {item.status || 'draft'}
+                    {t(item.status || 'draft')}
                   </span>
                 )}
               </div>
@@ -563,7 +561,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
               {item.image_url && (
                 <img
                   src={resolveMediaUrl(item.image_url)}
-                  alt={item.title || 'Announcement image'}
+                  alt={item.title || t('Announcement image')}
                   className="mt-5 max-h-80 w-full rounded-2xl object-cover"
                 />
               )}
@@ -577,19 +575,19 @@ export default function CommunityAnnouncementManager({ communityId }) {
                   className="inline-flex items-center gap-2 mt-4 text-orange-600 font-semibold hover:underline"
                 >
                   <FileText className="w-4 h-4" />
-                  View PDF Attachment
+                  {t('View PDF Attachment')}
                 </a>
               )}
 
               {/* Footer */}
               <div className="flex flex-wrap items-center justify-between gap-3 mt-5 pt-4 border-t border-slate-100">
                 <div className="text-xs text-slate-400">
-                  {item.creator || 'Community Team'}
+                  {item.creator || t('Community Team')}
 
                   {item.published_at && (
                     <>
                       {' • '}
-                      {new Date(item.published_at).toLocaleDateString('en-IN')}
+                      {new Date(item.published_at).toLocaleDateString(intlLocale)}
                     </>
                   )}
                 </div>
@@ -604,8 +602,8 @@ export default function CommunityAnnouncementManager({ communityId }) {
                       className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold disabled:opacity-50"
                     >
                       {item.status === 'published'
-                        ? 'Move to Draft'
-                        : 'Publish'}
+                        ? t('Move to Draft')
+                        : t('Publish')}
                     </button>
 
                     <button
@@ -614,14 +612,14 @@ export default function CommunityAnnouncementManager({ communityId }) {
                       onClick={() => handlePin(item)}
                       className="rounded-lg bg-orange-50 text-orange-700 px-3 py-2 text-xs font-bold disabled:opacity-50"
                     >
-                      {Boolean(item.is_pinned) ? 'Unpin' : 'Pin'}
+                      {Boolean(item.is_pinned) ? t('Unpin') : t('Pin')}
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleEdit(item)}
                       className="rounded-lg bg-blue-50 text-blue-700 px-3 py-2"
-                      aria-label="Edit announcement"
+                      aria-label={t('Edit announcement')}
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -631,7 +629,7 @@ export default function CommunityAnnouncementManager({ communityId }) {
                       disabled={actionId === item.id}
                       onClick={() => handleDelete(item)}
                       className="rounded-lg bg-red-50 text-red-600 px-3 py-2 disabled:opacity-50"
-                      aria-label="Delete announcement"
+                      aria-label={t('Delete announcement')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

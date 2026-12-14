@@ -33,6 +33,9 @@ import { events as eventCatalog } from '../data/events';
 import AdminCommunityPayments from '../components/common/AdminCommunityPayments';
 import CommunityAnnouncementManager from '../components/common/CommunityAnnouncements';
 import AdminReportForm from '../components/common/AdminReportForm';
+import AdminContactInfoPanel from '../components/admin/AdminContactInfoPanel';
+import AdminContactMessagesPanel from '../components/admin/AdminContactMessagesPanel';
+import AdminEventApprovalsPanel from '../components/admin/AdminEventApprovalsPanel';
 import {
   issues as issueCatalog,
   issueStatuses as issueStatusCatalog,
@@ -79,6 +82,8 @@ import {
   deleteAdminAccount,
   getSystemSettings,
   updateSystemSettings,
+  uploadAdminLogo,
+  resetAdminLogo,
   changeAdminPassword,
   getAdminWebsitePage,
   saveAdminWebsitePageDraft,
@@ -89,8 +94,11 @@ import {
   markAllAdminNotificationsRead,
 } from '../services/auth';
 import OperationalReports from './OperationalReports';
+import BrandLogo from '../components/common/BrandLogo';
+import { useBranding } from '../context/BrandingContext';
+import { useLanguage } from '../context/LanguageContext';
 import { getStates, getDistricts, getCommunities, resolveMediaUrl } from '../services/userFeatures';
-import { formatAdminScope } from '../utils/adminScope';
+import { formatAdminScope, translateScopeLabel } from '../utils/adminScope';
 import {
   ADMIN_SECTION_DEFINITIONS,
   filterVisibleAdminSections,
@@ -234,22 +242,23 @@ function toDateTimeLocal(value) {
     .slice(0, 16);
 }
 
-function formatAdminDate(value, includeTime = false) {
+function formatAdminDate(value, includeTime = false, locale = 'en-IN') {
   if (!value) return 'Date unavailable';
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Date unavailable';
 
-  return new Intl.DateTimeFormat('en-IN', includeTime
+  return new Intl.DateTimeFormat(locale, includeTime
     ? { dateStyle: 'medium', timeStyle: 'short' }
     : { dateStyle: 'medium' }
   ).format(date);
 }
 
-function getApiErrorMessage(error) {
-  return error.response?.data?.message ||
+function getApiErrorMessage(error, t) {
+  const message = error.response?.data?.message ||
     Object.values(error.response?.data?.errors || {})[0]?.[0] ||
     'The request could not be completed.';
+  return typeof t === 'function' ? t(message) : message;
 }
 
 function getStatusStyle(status) {
@@ -274,6 +283,7 @@ function getStatusStyle(status) {
 
 export default function Admin() {
   const navigate = useNavigate();
+  const { t, intlLocale } = useLanguage();
 
   const handleAdminLogout = async () => {
   try {
@@ -396,6 +406,10 @@ export default function Admin() {
   const [eventDetailsId, setEventDetailsId] = useState(null);
   const [eventDetailsLoading, setEventDetailsLoading] = useState(false);
   const [eventDetailsError, setEventDetailsError] = useState('');
+  const [eventRegistrationsOpen, setEventRegistrationsOpen] = useState(false);
+  const [eventRegistrations, setEventRegistrations] = useState([]);
+  const [eventRegistrationsLoading, setEventRegistrationsLoading] = useState(false);
+  const [eventRegistrationsError, setEventRegistrationsError] = useState('');
   const [adminContent, setAdminContent] = useState([]);
   const [contentMeta, setContentMeta] = useState({
     current_page: 1,
@@ -1517,13 +1531,13 @@ export default function Admin() {
   };
 
   const deleteEvent = async (event) => {
-    const confirmed = window.confirm(`Delete event "${event.title}"?`);
+    const confirmed = window.confirm(t('Delete event "{title}"?', { title: event.title }));
     if (!confirmed) return;
     setEventActionId(event.id);
     setEventNotice(null);
     try {
       const response = await deleteAdminEvent(event.id);
-      setEventNotice({ type: 'success', message: response.data?.message || 'Event deleted successfully.' });
+      setEventNotice({ type: 'success', message: t(response.data?.message || 'Event deleted successfully.') });
       setEventRefresh((current) => current + 1);
     } catch (error) {
       if (error.response?.status === 401) {
@@ -1663,7 +1677,7 @@ export default function Admin() {
 
   const handleDeleteUser = async (record) => {
     const confirmed = window.confirm(
-      `Are you sure you want to delete ${record.name}? This user will be moved to the deleted records (soft delete).`
+      t('Are you sure you want to delete {name}? This user will be moved to the deleted records (soft delete).', { name: record.name })
     );
 
     if (!confirmed) return;
@@ -1676,7 +1690,7 @@ export default function Admin() {
 
       setUserNotice({
         type: 'success',
-        message: response.data?.message || 'User deleted successfully.',
+        message: t(response.data?.message || 'User deleted successfully.'),
       });
 
       // Refresh the current users list after successful deletion.
@@ -1777,6 +1791,42 @@ export default function Admin() {
       setEventDetailsError(getApiErrorMessage(error));
     } finally {
       setEventDetailsLoading(false);
+    }
+  };
+
+  const openEventRegistrations = async () => {
+    setEventRegistrationsOpen(true);
+    setEventRegistrations([]);
+    setEventRegistrationsError('');
+    setEventRegistrationsLoading(true);
+    try {
+      const firstPage = await getAdminEvents({ page: 1, per_page: 100 });
+      const meta = firstPage.data?.meta || {};
+      const eventRows = [...(firstPage.data?.data || [])];
+      for (let page = 2; page <= (meta.last_page || 1); page += 1) {
+        const pageResponse = await getAdminEvents({ page, per_page: 100 });
+        eventRows.push(...(pageResponse.data?.data || []));
+      }
+      const detailResponses = await Promise.all(
+        eventRows.map((event) => getAdminEvent(event.id))
+      );
+      const rows = detailResponses.flatMap((response) => {
+        const event = response.data?.event;
+        return (event?.registrations || []).map((participant) => ({
+          ...participant,
+          event_id: event.id,
+          event_title: event.title,
+        }));
+      });
+      setEventRegistrations(rows);
+    } catch (error) {
+      if (error.response?.status === 401) {
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+      setEventRegistrationsError(getApiErrorMessage(error));
+    } finally {
+      setEventRegistrationsLoading(false);
     }
   };
 
@@ -1883,7 +1933,7 @@ export default function Admin() {
       {sidebarOpen && (
         <button
           type="button"
-          aria-label="Close navigation"
+          aria-label={t('Close navigation')}
           onClick={() => setSidebarOpen(false)}
           className="fixed inset-0 z-40 bg-navy-950/50 lg:hidden"
         />
@@ -1896,19 +1946,7 @@ export default function Admin() {
         }`}
       >
         <div className="flex h-[82px] items-center justify-between border-b border-navy-100 px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-navy-900 text-xl font-black text-white">
-              J
-            </div>
-            <div>
-              <h1 className="text-xl font-extrabold tracking-tight text-navy-900">
-                JODO
-              </h1>
-              <p className="text-[10px] font-bold uppercase tracking-[2px] text-saffron-600">
-                Admin Console
-              </p>
-            </div>
-          </div>
+          <BrandLogo variant="admin" />
 
           <button
             type="button"
@@ -1923,10 +1961,10 @@ export default function Admin() {
           {groupedSections.map((group) => (
             <div key={group.id}>
               <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[2px] text-navy-400">
-                {group.label}
+                {t(group.label)}
               </p>
 
-              <nav className="space-y-1.5" aria-label={group.label}>
+              <nav className="space-y-1.5" aria-label={t(group.label)}>
                 {group.items.map(({ id, label, icon: Icon }) => {
                   const active = activeSection === id;
 
@@ -1950,7 +1988,7 @@ export default function Admin() {
                             : 'text-navy-400 group-hover:text-saffron-600'
                         }
                       />
-                      <span>{label}</span>
+                      <span>{t(label)}</span>
 
                       {active && (
                         <ChevronRight size={16} className="ml-auto text-saffron-400" />
@@ -1968,12 +2006,12 @@ export default function Admin() {
             <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-saffron-400">
               <Sparkles size={19} />
             </div>
-            <p className="text-sm font-bold">JODO Admin</p>
+            <p className="text-sm font-bold">{t('JODO Admin')}</p>
             <p className="mt-1 text-xs leading-relaxed text-white/60">
-              Manage your community platform from one workspace.
+              {t('Manage your community platform from one workspace.')}
             </p>
             <div className="mt-4 inline-flex rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold tracking-wide text-saffron-300">
-              DEMO WORKSPACE
+              {t('DEMO WORKSPACE')}
             </div>
           </div>
         </div>
@@ -1983,7 +2021,7 @@ export default function Admin() {
       <div className="min-h-screen lg:ml-[260px]">
 
         {/* TOP HEADER */}
-        
+
         <header className="sticky top-0 z-30 flex h-[82px] items-center justify-between border-b border-navy-100 bg-white/95 px-4 backdrop-blur-md sm:px-7 lg:px-9">
           <div className="flex items-center gap-3">
             <button
@@ -1996,10 +2034,10 @@ export default function Admin() {
 
             <div>
               <p className="text-xs font-medium text-navy-400">
-                JODO / Admin
+                {t('JODO / Admin')}
               </p>
               <h2 className="text-lg font-extrabold text-navy-900 sm:text-xl">
-                {title}
+                {t(title)}
               </h2>
             </div>
           </div>
@@ -2007,14 +2045,14 @@ export default function Admin() {
           <div className="flex items-center gap-3 sm:gap-5">
             <span className="hidden rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 sm:inline-flex">
               {['overview', 'users', 'communities', 'issues', 'events', 'content', 'reports'].includes(activeSection)
-                ? 'Live Data'
-                : 'Demo Mode'}
+                ? t('Live Data')
+                : t('Demo Mode')}
             </span>
 
             <div className="relative" ref={notificationPopoverRef}>
               <button
                 type="button"
-                aria-label="Notifications"
+                aria-label={t('Notifications')}
                 aria-expanded={notificationsOpen}
                 onClick={handleToggleNotifications}
                 className="relative rounded-xl border border-navy-100 p-2.5 text-navy-600 hover:bg-navy-50"
@@ -2031,10 +2069,10 @@ export default function Admin() {
                 <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-xl sm:w-96">
                   <div className="flex items-center justify-between gap-2 border-b border-navy-100 bg-navy-50/50 px-4 py-3">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-navy-900">Notifications</h3>
+                      <h3 className="text-sm font-bold text-navy-900">{t('Notifications')}</h3>
                       {adminUnreadCount > 0 && (
                         <span className="rounded-full bg-saffron-100 px-2 py-0.5 text-[11px] font-semibold text-saffron-700">
-                          {adminUnreadCount} unread
+                          {t('{count} unread', { count: adminUnreadCount })}
                         </span>
                       )}
                     </div>
@@ -2045,7 +2083,7 @@ export default function Admin() {
                         disabled={notificationsLoading}
                         className="text-xs font-medium text-navy-600 hover:text-navy-900 disabled:opacity-50"
                       >
-                        {notificationsLoading ? 'Refreshing...' : 'Refresh'}
+                        {notificationsLoading ? t('Refreshing...') : t('Refresh')}
                       </button>
                       {adminUnreadCount > 0 && (
                         <button
@@ -2054,7 +2092,7 @@ export default function Admin() {
                           disabled={notificationActionId === 'all'}
                           className="text-xs font-semibold text-saffron-600 hover:text-saffron-700 disabled:opacity-50"
                         >
-                          {notificationActionId === 'all' ? 'Marking...' : 'Mark all read'}
+                          {notificationActionId === 'all' ? t('Marking...') : t('Mark all read')}
                         </button>
                       )}
                     </div>
@@ -2063,7 +2101,7 @@ export default function Admin() {
                   <div className="max-h-96 divide-y divide-navy-100 overflow-y-auto">
                     {notificationsLoading && adminNotifications.length === 0 ? (
                       <div className="px-4 py-8 text-center text-xs text-gray-500">
-                        Loading notifications...
+                        {t('Loading notifications...')}
                       </div>
                     ) : notificationsError ? (
                       <div className="px-4 py-6 text-center">
@@ -2073,12 +2111,12 @@ export default function Admin() {
                           onClick={() => fetchAdminNotifications()}
                           className="mt-2 rounded-lg border border-navy-200 px-3 py-1 text-xs font-medium text-navy-700 hover:bg-navy-50"
                         >
-                          Retry
+                          {t('Retry')}
                         </button>
                       </div>
                     ) : adminNotifications.length === 0 ? (
                       <div className="px-4 py-8 text-center text-xs text-gray-500">
-                        No notifications yet.
+                        {t('No notifications yet.')}
                       </div>
                     ) : (
                       adminNotifications.map((item) => {
@@ -2103,7 +2141,7 @@ export default function Admin() {
                                     {item.message}
                                   </p>
                                   <p className="mt-1 text-[11px] text-gray-400">
-                                    {formatAdminDate(item.created_at, true)}
+                                    {formatAdminDate(item.created_at, true, intlLocale)}
                                   </p>
                                 </div>
                               </div>
@@ -2114,7 +2152,7 @@ export default function Admin() {
                                   disabled={notificationActionId === item.id}
                                   className="shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold text-navy-700 hover:bg-navy-100 disabled:opacity-50"
                                 >
-                                  {notificationActionId === item.id ? '...' : 'Mark read'}
+                                  {notificationActionId === item.id ? '...' : t('Mark read')}
                                 </button>
                               )}
                             </div>
@@ -2133,7 +2171,7 @@ export default function Admin() {
     onClick={handleAdminLogout}
     className="rounded-xl border border-red-100 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50 sm:px-4 sm:py-2.5"
   >
-    Logout
+    {t('Logout')}
   </button>
 
   <div className="flex items-center gap-2.5 border-l border-navy-100 pl-3 sm:pl-5">
@@ -2142,10 +2180,10 @@ export default function Admin() {
     </div>
     <div className="hidden sm:block">
   <p className="text-sm font-bold text-navy-900">
-    {adminIdentity?.name || 'Administrator'}
+    {adminIdentity?.name || t('Administrator')}
   </p>
   <p className="text-xs capitalize text-navy-400">
-    {adminIdentity?.role?.replace(/-/g, ' ') || 'Admin Account'}
+    {t(adminIdentity?.role_name || adminIdentity?.role?.replace(/-/g, ' ') || 'Admin Account')}
   </p>
   {adminIdentity && (() => {
     const headerScope = formatAdminScope(adminIdentity);
@@ -2155,7 +2193,7 @@ export default function Admin() {
           headerScope.assigned ? 'text-navy-600' : 'text-amber-700'
         }`}
       >
-        {headerScope.label}
+        {translateScopeLabel(headerScope.label, t)}
       </p>
     );
   })()}
@@ -2169,7 +2207,7 @@ export default function Admin() {
 
           {adminProfileLoading && (
             <p className="mb-5 text-sm text-navy-500" role="status">
-              Checking admin permissions...
+              {t('Checking admin permissions...')}
             </p>
           )}
           {adminProfileError && (
@@ -2228,38 +2266,48 @@ export default function Admin() {
               <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-saffron-700">
-                    <span>ADMINISTRATION</span>
+                    <span>{t('ADMINISTRATION')}</span>
                     <ChevronRight size={13} />
-                    <span>{title.toUpperCase()}</span>
+                    <span>{t(title).toUpperCase()}</span>
                   </div>
 
                   <h2 className="text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
-                    {title} Management
+                    {t('{title} Management', { title: t(title) })}
                   </h2>
 
                   <p className="mt-2 text-sm text-navy-500">
-                    Manage and monitor your {title.toLowerCase()} records.
+                    {t('Manage and monitor your {title} records.', { title: t(title).toLowerCase() })}
                   </p>
                 </div>
 
                 {activeSection === 'users' ? (
                   <p className="text-xs text-navy-500">
-                    New accounts are created through the secure OTP registration flow.
+                    {t('New accounts are created through the secure OTP registration flow.')}
                   </p>
                 ) : activeSection === 'issues' ? (
                   <p className="text-xs text-navy-500">
-                    Issues are submitted by registered citizens and cannot be created from this section.
+                    {t('Issues are submitted by registered citizens and cannot be created from this section.')}
                   </p>
-                
+
 ) : activeSection === 'events' ? (
-  <button
-    type="button"
-    onClick={openNewEntry}
-    className="inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-navy-900/10 transition hover:-translate-y-0.5 hover:bg-navy-800"
-  >
-    <Plus size={18} />
-    Add Event
-  </button>
+  <div className="flex flex-wrap items-center gap-2">
+    <button
+      type="button"
+      onClick={openEventRegistrations}
+      className="inline-flex items-center justify-center gap-2 rounded-xl border border-navy-200 bg-white px-5 py-3 text-sm font-bold text-navy-900 transition hover:bg-navy-50"
+    >
+      <Users size={18} />
+      {t('Event Registrations')}
+    </button>
+    <button
+      type="button"
+      onClick={openNewEntry}
+      className="inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-navy-900/10 transition hover:-translate-y-0.5 hover:bg-navy-800"
+    >
+      <Plus size={18} />
+      {t('Add Event')}
+    </button>
+  </div>
 ) : activeSection === 'reports' ? (
   <button
     type="button"
@@ -2270,7 +2318,7 @@ export default function Admin() {
     className="inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-navy-900/10 transition hover:-translate-y-0.5 hover:bg-navy-800"
   >
     <Plus size={18} />
-    Add Report
+    {t('Add Report')}
   </button>
                 ) : (
                   <button
@@ -2279,13 +2327,11 @@ export default function Admin() {
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-navy-900/10 transition hover:-translate-y-0.5 hover:bg-navy-800"
                   >
                     <Plus size={18} />
-                    Add {
-                      activeSection === 'content'
-                        ? 'Content'
-                        : activeSection === 'communities'
-                          ? 'Community'
-                          : activeSection.slice(0, -1)
-                    }
+                    {activeSection === 'content'
+                      ? t('Add Content')
+                      : activeSection === 'communities'
+                        ? t('Add Community')
+                        : t('Add {item}', { item: activeSection.slice(0, -1) })}
                   </button>
                 )}
               </div>
@@ -2294,60 +2340,66 @@ export default function Admin() {
               <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">
-                    {activeSection === 'users'
-                      ? 'Total Users'
-                      : activeSection === 'communities'
-                        ? 'Total Communities'
-                        : activeSection === 'issues' ? 'Total Issues'
-                          : activeSection === 'events' ? 'Total Events'
-                            : activeSection === 'content' ? 'Total Articles'
-                              : activeSection === 'reports' ? 'Total Reports' : 'Total Records'}
+                    {t(
+                      activeSection === 'users'
+                        ? 'Total Users'
+                        : activeSection === 'communities'
+                          ? 'Total Communities'
+                          : activeSection === 'issues' ? 'Total Issues'
+                            : activeSection === 'events' ? 'Total Events'
+                              : activeSection === 'content' ? 'Total Articles'
+                                : activeSection === 'reports' ? 'Total Reports' : 'Total Records'
+                    )}
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-navy-900">
                     {totalSectionRecords ?? (usersLoading || communitiesLoading || issuesLoading || eventsLoading || contentLoading || reportsLoading ? '…' : '—')}
                   </p>
                   <p className="mt-1 text-xs text-navy-400">
                     {activeSection === 'users' || activeSection === 'communities' || activeSection === 'issues' || activeSection === 'events' || activeSection === 'content' || activeSection === 'reports'
-                      ? 'Available database records'
-                      : 'Available in this demo'}
+                      ? t('Available database records')
+                      : t('Available in this demo')}
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">
-                    {activeSection === 'users'
-                      ? 'Active Users'
-                      : activeSection === 'communities'
-                        ? 'Active Communities'
-                        : activeSection === 'issues' ? 'Resolved Issues'
-                          : activeSection === 'events' ? 'Published Events'
-                            : activeSection === 'content' ? 'Published Articles'
-                              : activeSection === 'reports' ? 'Published Reports' : 'Active / Published'}
+                    {t(
+                      activeSection === 'users'
+                        ? 'Active Users'
+                        : activeSection === 'communities'
+                          ? 'Active Communities'
+                          : activeSection === 'issues' ? 'Resolved Issues'
+                            : activeSection === 'events' ? 'Published Events'
+                              : activeSection === 'content' ? 'Published Articles'
+                                : activeSection === 'reports' ? 'Published Reports' : 'Active / Published'
+                    )}
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-emerald-600">
                     {activeRecords ?? (usersLoading || communitiesLoading || issuesLoading || eventsLoading || contentLoading || reportsLoading ? '…' : '—')}
                   </p>
                   <p className="mt-1 text-xs text-navy-400">
-                    Current record status
+                    {t('Current record status')}
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:col-span-2 lg:col-span-1">
                   <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">
-                    {activeSection === 'users'
-                      ? 'Inactive Users'
-                      : activeSection === 'communities'
-                        ? 'Inactive Communities'
-                        : activeSection === 'issues' ? 'Open / In Progress'
-                          : activeSection === 'events' ? 'Draft Events'
-                            : activeSection === 'content' ? 'Awaiting Review'
-                              : activeSection === 'reports' ? 'Draft Reports' : 'Pending Review'}
+                    {t(
+                      activeSection === 'users'
+                        ? 'Inactive Users'
+                        : activeSection === 'communities'
+                          ? 'Inactive Communities'
+                          : activeSection === 'issues' ? 'Open / In Progress'
+                            : activeSection === 'events' ? 'Draft Events'
+                              : activeSection === 'content' ? 'Awaiting Review'
+                                : activeSection === 'reports' ? 'Draft Reports' : 'Pending Review'
+                    )}
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-amber-600">
                     {pendingRecords ?? (usersLoading || communitiesLoading || issuesLoading || eventsLoading || contentLoading || reportsLoading ? '…' : '—')}
                   </p>
                   <p className="mt-1 text-xs text-navy-400">
-                    Records needing attention
+                    {t('Records needing attention')}
                   </p>
                 </div>
               </div>
@@ -2356,7 +2408,7 @@ export default function Admin() {
               <div className="mb-5 rounded-2xl border border-navy-100 bg-white p-4 shadow-sm">
                 <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-navy-500">
                   <Filter size={15} />
-                  Search & Filters
+                  {t('Search & Filters')}
                 </div>
 
                 <div className={`grid gap-3 ${
@@ -2371,7 +2423,7 @@ export default function Admin() {
                       : 'md:grid-cols-[minmax(0,1fr)_12rem_12rem]'
                 }`}>
                   <label className="relative block">
-                    <span className="sr-only">Search {title}</span>
+                    <span className="sr-only">{t('Search {title}', { title: t(title) })}</span>
                     <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
                     <input
                       type="search"
@@ -2380,13 +2432,13 @@ export default function Admin() {
                         setQuery(event.target.value);
                         setPage(1);
                       }}
-                      placeholder={`Search ${title.toLowerCase()}...`}
+                      placeholder={t('Search {title}...', { title: t(title).toLowerCase() })}
                       className="input-field !pl-10"
                     />
                   </label>
 
                   <label>
-                    <span className="sr-only">Filter by status</span>
+                    <span className="sr-only">{t('Filter by status')}</span>
                     <select
                       value={statusFilter}
                       onChange={(event) => {
@@ -2395,19 +2447,21 @@ export default function Admin() {
                       }}
                       className="input-field"
                     >
-                      <option value="All">All statuses</option>
+                      <option value="All">{t('All statuses')}</option>
                       {currentStatusOptions.map((status) => (
-                        <option key={status}>{status}</option>
+                        <option key={status} value={status}>{t(status)}</option>
                       ))}
                     </select>
                   </label>
 
                   {activeSection !== 'content' && <label>
                     <span className="sr-only">
-                      {activeSection === 'users'
-                        ? 'Filter by role'
-                        : activeSection === 'events' ? 'Filter by community'
-                          : activeSection === 'reports' ? 'Filter by scope' : 'Filter by category'}
+                      {t(
+                        activeSection === 'users'
+                          ? 'Filter by role'
+                          : activeSection === 'events' ? 'Filter by community'
+                            : activeSection === 'reports' ? 'Filter by scope' : 'Filter by category'
+                      )}
                     </span>
                     <select
                       value={
@@ -2429,33 +2483,33 @@ export default function Admin() {
                     >
                       {activeSection === 'events' ? (
                         <>
-                          <option value="All">All communities</option>
+                          <option value="All">{t('All communities')}</option>
                           {eventCommunities.map((community) => (
                             <option key={community.id} value={community.id}>{community.name}</option>
                           ))}
                         </>
                       ) : activeSection === 'reports' ? (
                         <>
-                          <option value="All">All scopes</option>
+                          <option value="All">{t('All scopes')}</option>
                           {reportScopes.map((scope) => (
-                            <option key={scope}>{scope}</option>
+                            <option key={scope} value={scope}>{t(scope)}</option>
                           ))}
                         </>
                       ) : activeSection === 'users' ? (
                         <>
-                          <option value="All">All roles</option>
+                          <option value="All">{t('All roles')}</option>
                           {userRoles.map((role) => (
-                            <option key={role.id} value={role.slug}>{role.name}</option>
+                            <option key={role.id} value={role.slug}>{t(role.name)}</option>
                           ))}
                         </>
                       ) : (
                         <>
-                          <option value="All">All categories</option>
+                          <option value="All">{t('All categories')}</option>
                           {(activeSection === 'communities'
                             ? communityCategories
                             : activeSection === 'issues' ? issueCategories : categories
                           ).map((category) => (
-                            <option key={category}>{category}</option>
+                            <option key={category} value={category}>{t(category)}</option>
                           ))}
                         </>
                       )}
@@ -2465,10 +2519,10 @@ export default function Admin() {
                   {activeSection === 'issues' && (
                     <>
                       <label>
-                        <span className="sr-only">Issues from date</span>
+                        <span className="sr-only">{t('Issues from date')}</span>
                         <input
                           type="date"
-                          aria-label="Issues from date"
+                          aria-label={t('Issues from date')}
                           value={issueDateFrom}
                           max={issueDateTo || undefined}
                           onChange={(event) => {
@@ -2479,10 +2533,10 @@ export default function Admin() {
                         />
                       </label>
                       <label>
-                        <span className="sr-only">Issues to date</span>
+                        <span className="sr-only">{t('Issues to date')}</span>
                         <input
                           type="date"
-                          aria-label="Issues to date"
+                          aria-label={t('Issues to date')}
                           value={issueDateTo}
                           min={issueDateFrom || undefined}
                           onChange={(event) => {
@@ -2498,10 +2552,10 @@ export default function Admin() {
                   {activeSection === 'events' && (
                     <>
                       <label>
-                        <span className="sr-only">Events from date</span>
+                        <span className="sr-only">{t('Events from date')}</span>
                         <input
                           type="date"
-                          aria-label="Events from date"
+                          aria-label={t('Events from date')}
                           value={eventDateFrom}
                           max={eventDateTo || undefined}
                           onChange={(event) => {
@@ -2512,10 +2566,10 @@ export default function Admin() {
                         />
                       </label>
                       <label>
-                        <span className="sr-only">Events to date</span>
+                        <span className="sr-only">{t('Events to date')}</span>
                         <input
                           type="date"
-                          aria-label="Events to date"
+                          aria-label={t('Events to date')}
                           value={eventDateTo}
                           min={eventDateFrom || undefined}
                           onChange={(event) => {
@@ -2530,7 +2584,7 @@ export default function Admin() {
 
                   {activeSection === 'users' && (
                     <label>
-                      <span className="sr-only">Filter by administrator verification</span>
+                      <span className="sr-only">{t('Filter by administrator verification')}</span>
                       <select
                         value={verificationFilter}
                         onChange={(event) => {
@@ -2539,9 +2593,9 @@ export default function Admin() {
                         }}
                         className="input-field"
                       >
-                        <option value="All">All verification</option>
-                        <option value="Verified">Admin verified</option>
-                        <option value="Unverified">Not admin verified</option>
+                        <option value="All">{t('All verification')}</option>
+                        <option value="Verified">{t('Admin verified')}</option>
+                        <option value="Unverified">{t('Not admin verified')}</option>
                       </select>
                     </label>
                   )}
@@ -2621,30 +2675,32 @@ export default function Admin() {
                 </p>
               )}
 
+              {activeSection === 'events' && <AdminEventApprovalsPanel />}
+
               {/* TABLE */}
               {activeSection === 'users' && usersLoading ? (
                 <div role="status" className="rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">
-                  Loading users...
+                  {t('Loading users...')}
                 </div>
               ) : activeSection === 'communities' && communitiesLoading ? (
                 <div role="status" className="rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">
-                  Loading communities...
+                  {t('Loading communities...')}
                 </div>
               ) : activeSection === 'issues' && issuesLoading ? (
                 <div role="status" className="rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">
-                  Loading issues...
+                  {t('Loading issues...')}
                 </div>
               ) : activeSection === 'events' && eventsLoading ? (
                 <div role="status" className="rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">
-                  Loading events...
+                  {t('Loading events...')}
                 </div>
               ) : activeSection === 'content' && contentLoading ? (
                 <div role="status" className="rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">
-                  Loading articles...
+                  {t('Loading articles...')}
                 </div>
               ) : activeSection === 'reports' && reportsLoading ? (
                 <div role="status" className="rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">
-                  Loading reports...
+                  {t('Loading reports...')}
                 </div>
               ) : activeSection === 'users' && usersError ? (
                 <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-700">
@@ -2654,7 +2710,7 @@ export default function Admin() {
                     onClick={() => setUserRefresh((current) => current + 1)}
                     className="mt-3 font-bold underline"
                   >
-                    Retry
+                    {t('Retry')}
                   </button>
                 </div>
               ) : activeSection === 'issues' && issuesError ? (
@@ -2665,7 +2721,7 @@ export default function Admin() {
                     onClick={() => setIssueRefresh((current) => current + 1)}
                     className="mt-3 font-bold underline"
                   >
-                    Retry
+                    {t('Retry')}
                   </button>
                 </div>
               ) : activeSection === 'communities' && communitiesError ? (
@@ -2676,7 +2732,7 @@ export default function Admin() {
                     onClick={() => setCommunityRefresh((current) => current + 1)}
                     className="mt-3 font-bold underline"
                   >
-                    Retry
+                    {t('Retry')}
                   </button>
                 </div>
               ) : activeSection === 'events' && eventsError ? (
@@ -2687,7 +2743,7 @@ export default function Admin() {
                     onClick={() => setEventRefresh((current) => current + 1)}
                     className="mt-3 font-bold underline"
                   >
-                    Retry
+                    {t('Retry')}
                   </button>
                 </div>
               ) : activeSection === 'content' && contentError ? (
@@ -2698,7 +2754,7 @@ export default function Admin() {
                     onClick={() => setContentRefresh((current) => current + 1)}
                     className="mt-3 font-bold underline"
                   >
-                    Retry
+                    {t('Retry')}
                   </button>
                 </div>
               ) : activeSection === 'reports' && reportsError ? (
@@ -2709,15 +2765,15 @@ export default function Admin() {
                     onClick={() => setReportRefresh((current) => current + 1)}
                     className="mt-3 font-bold underline"
                   >
-                    Retry
+                    {t('Retry')}
                   </button>
                 </div>
               ) : visibleRecords.length === 0 ? (
                 <div className="rounded-2xl border border-navy-100 bg-white p-8">
                   <EmptyState
                     icon="🔎"
-                    title={`No ${title.toLowerCase()} found`}
-                    message="Try a different search or status filter."
+                    title={t('No {title} found', { title: t(title).toLowerCase() })}
+                    message={t('Try a different search or status filter.')}
                   />
                 </div>
               ) : (
@@ -2725,19 +2781,21 @@ export default function Admin() {
 
                   <div className="flex flex-col gap-1 border-b border-navy-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <h3 className="font-bold text-navy-900">
-                      All {title}
+                      {t('All {title}', { title: t(title) })}
                     </h3>
                     <p className="text-xs text-navy-400">
-                      Showing {visibleRecords.length} of {
-                        activeSection === 'users'
-                          ? usersMeta.total
-                          : activeSection === 'communities'
-                            ? communitiesMeta.total
-                          : activeSection === 'issues' ? issuesMeta.total
-                            : activeSection === 'events' ? eventsMeta.total
-                              : activeSection === 'content' ? contentMeta.total
-                                : activeSection === 'reports' ? reportsMeta.total : filteredRecords.length
-                      } records
+                      {t('Showing {visible} of {total} records', {
+                        visible: visibleRecords.length,
+                        total:
+                          activeSection === 'users'
+                            ? usersMeta.total
+                            : activeSection === 'communities'
+                              ? communitiesMeta.total
+                            : activeSection === 'issues' ? issuesMeta.total
+                              : activeSection === 'events' ? eventsMeta.total
+                                : activeSection === 'content' ? contentMeta.total
+                                  : activeSection === 'reports' ? reportsMeta.total : filteredRecords.length,
+                      })}
                     </p>
                   </div>
 
@@ -2745,19 +2803,21 @@ export default function Admin() {
                     <table className="w-full min-w-[760px] text-left text-sm">
                       <thead className="bg-[#f7f8fc] text-[10px] font-bold uppercase tracking-[1px] text-navy-500">
                         <tr>
-                          <th className="px-5 py-4">Name / Title</th>
+                          <th className="px-5 py-4">{t('Name / Title')}</th>
                           <th className="px-5 py-4">
-                            {activeSection === 'users'
-                              ? 'Role / Location'
-                              : activeSection === 'events' ? 'Community / Registrations'
-                                : activeSection === 'content' ? 'Author / Published'
-                                  : activeSection === 'reports' ? 'Scope / Published' : 'Category / Location'}
+                            {t(
+                              activeSection === 'users'
+                                ? 'Role / Location'
+                                : activeSection === 'events' ? 'Community / Registrations'
+                                  : activeSection === 'content' ? 'Author / Published'
+                                    : activeSection === 'reports' ? 'Scope / Published' : 'Category / Location'
+                            )}
                           </th>
-                          <th className="px-5 py-4">Status</th>
+                          <th className="px-5 py-4">{t('Status')}</th>
                           {activeSection === 'users' && (
-                            <th className="px-5 py-4">Verification</th>
+                            <th className="px-5 py-4">{t('Verification')}</th>
                           )}
-                          <th className="px-5 py-4 text-right">Actions</th>
+                          <th className="px-5 py-4 text-right">{t('Actions')}</th>
                         </tr>
                       </thead>
 
@@ -2797,43 +2857,46 @@ export default function Admin() {
                             <td className="px-5 py-4">
                               <p className="font-medium text-navy-700">
                                 {activeSection === 'events'
-                                  ? record.community?.name || 'No community'
+                                  ? record.community?.name || t('No community')
                                   : activeSection === 'content'
-                                    ? record.category
+                                    ? t(record.category)
                                     : activeSection === 'reports'
-                                      ? record.scope
-                                      : record.category || record.type || 'General'}
+                                      ? t(record.scope)
+                                      : t(record.category || record.type || 'General')}
                               </p>
 
                               {activeSection === 'content' ? (
                                 <>
                                   <p className="mt-1 text-xs text-navy-400">
-                                    {record.author?.name || 'No linked user author'}
+                                    {record.author?.name || t('No linked user author')}
                                   </p>
                                   <p className="mt-1 text-xs text-navy-400">
                                     {record.published_at
-                                      ? formatAdminDate(record.published_at)
-                                      : `Created ${formatAdminDate(record.created_at)}`}
+                                      ? formatAdminDate(record.published_at, false, intlLocale)
+                                      : t('Created {date}', { date: formatAdminDate(record.created_at, false, intlLocale) })}
                                   </p>
                                 </>
                               ) : activeSection === 'reports' ? (
                                 <p className="mt-1 text-xs text-navy-400">
                                   {record.published_at
-                                    ? formatAdminDate(record.published_at)
-                                    : `Created ${formatAdminDate(record.created_at)}`}
+                                    ? formatAdminDate(record.published_at, false, intlLocale)
+                                    : t('Created {date}', { date: formatAdminDate(record.created_at, false, intlLocale) })}
                                 </p>
                               ) : activeSection === 'events' ? (
                                 <>
                                   <p className="mt-1 text-xs text-navy-400">
-                                    {formatAdminDate(record.starts_at, true)}
+                                    {formatAdminDate(record.starts_at, true, intlLocale)}
                                   </p>
                                   <p className="mt-1 text-xs text-navy-400">
-                                    {record.registrations_count} registrations
+                                    {t('{count} registrations', { count: record.registrations_count })}
                                   </p>
                                 </>
                               ) : activeSection === 'communities' ? (
                                 <p className="mt-1 text-xs text-navy-400">
-                                  {record.members_count || 0} members · {record.coordinators_count || 0} coordinators
+                                  {t('{members} members · {coordinators} coordinators', {
+                                    members: record.members_count || 0,
+                                    coordinators: record.coordinators_count || 0,
+                                  })}
                                 </p>
                               ) : activeSection === 'issues' ? (
                                 <>
@@ -2844,7 +2907,7 @@ export default function Admin() {
                                     </p>
                                   )}
                                   <p className="mt-1 text-xs text-navy-400">
-                                    {formatAdminDate(record.created_at)}
+                                    {formatAdminDate(record.created_at, false, intlLocale)}
                                   </p>
                                 </>
                               ) : (record.location || record.state) && (
@@ -2877,7 +2940,7 @@ export default function Admin() {
                                   ? [record.status, ...currentStatusOptions]
                                   : currentStatusOptions
                                 ).map((status) => (
-                                  <option key={status}>{status}</option>
+                                  <option key={status} value={status}>{t(status)}</option>
                                 ))}
                               </select>
                             </td>
@@ -2895,7 +2958,7 @@ export default function Admin() {
                                   }`}
                                 >
                                   <CheckCircle2 size={14} />
-                                  {record.verified ? 'Admin Verified' : 'Verify'}
+                                  {record.verified ? t('Admin Verified') : t('Verify')}
                                 </button>
                               </td>
                             )}
@@ -2923,12 +2986,12 @@ export default function Admin() {
                                   className="mr-2 inline-flex items-center gap-1.5 rounded-lg border border-navy-100 px-3 py-2 text-xs font-bold text-navy-700 transition hover:border-saffron-300 hover:bg-saffron-50 hover:text-saffron-700"
                                 >
                                   <Eye size={13} />
-                                  View
+                                  {t('View')}
                                 </button>
                               )}
                               {activeSection === 'events' && (
                                 <button type="button" onClick={() => deleteEvent(record)} disabled={eventActionId === record.id} className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-600 transition hover:border-red-300 hover:bg-red-50 disabled:opacity-50">
-                                  {eventActionId === record.id ? 'Working...' : 'Delete'}
+                                  {eventActionId === record.id ? t('Working...') : t('Delete')}
                                 </button>
                               )}
                               {activeSection !== 'issues' && activeSection !== 'reports' && <button
@@ -2937,7 +3000,7 @@ export default function Admin() {
                                 className="inline-flex items-center gap-1.5 rounded-lg border border-navy-100 px-3 py-2 text-xs font-bold text-navy-700 transition hover:border-saffron-300 hover:bg-saffron-50 hover:text-saffron-700"
                               >
                                 <Pencil size={13} />
-                                Edit
+                                {t('Edit')}
                               </button>}
 
                               {activeSection === 'users' && (
@@ -2947,7 +3010,7 @@ export default function Admin() {
                                   disabled={userActionId === record.id}
                                   className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-600 transition hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                  {userActionId === record.id ? 'Deleting...' : 'Delete'}
+                                  {userActionId === record.id ? t('Deleting...') : t('Delete')}
                                 </button>
                               )}
                             </td>
@@ -2960,7 +3023,7 @@ export default function Admin() {
                   {/* PAGINATION */}
                   <div className="flex flex-col gap-3 border-t border-navy-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-xs font-medium text-navy-500">
-                      Page {page} of {pageCount}
+                      {t('Page {page} of {count}', { page, count: pageCount })}
                     </span>
 
                     <div className="flex gap-2">
@@ -2970,7 +3033,7 @@ export default function Admin() {
                         onClick={() => setPage((current) => current - 1)}
                         className="rounded-lg border border-navy-200 px-4 py-2 text-xs font-bold text-navy-700 transition hover:bg-navy-50 disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        Previous
+                        {t('Previous')}
                       </button>
 
                       <button
@@ -2979,7 +3042,7 @@ export default function Admin() {
                         onClick={() => setPage((current) => current + 1)}
                         className="rounded-lg bg-navy-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        Next
+                        {t('Next')}
                       </button>
                     </div>
                   </div>
@@ -2990,7 +3053,7 @@ export default function Admin() {
         </main>
 
         <footer className="border-t border-navy-100 bg-white px-5 py-5 text-center text-xs text-navy-400 sm:px-9">
-          © {new Date().getFullYear()} JODO Admin Console.
+          {t('© {year} JODO Admin Console.', { year: new Date().getFullYear() })}
         </footer>
       </div>
 
@@ -2998,45 +3061,51 @@ export default function Admin() {
       <Modal
         isOpen={editorOpen}
         onClose={() => setEditorOpen(false)}
-        title={`${editingId ? 'Edit' : 'Add'} ${
+        title={t(`${editingId ? 'Edit' : 'Add'} ${
           activeSection === 'users'
             ? 'User'
             : activeSection === 'content'
             ? 'Article'
               : activeSection === 'communities' ? 'Community' : activeSection.slice(0, -1)
-        }`}
+        }`)}
       >
         <form onSubmit={saveEntry} className="space-y-5">
 
           <div className="rounded-xl bg-navy-50 p-4">
             <p className="text-sm font-bold text-navy-900">
-              {activeSection === 'users'
-                ? 'Update user details'
-                : activeSection === 'communities'
-                  ? editingId ? 'Update community details' : 'Create a community'
-                  : activeSection === 'events'
-                    ? editingId ? 'Update event details' : 'Create an event'
-                      : activeSection === 'content'
-                        ? editingId ? 'Update article details' : 'Create an article'
-                    : editingId ? 'Update record details' : 'Create a new record'}
+              {t(
+                activeSection === 'users'
+                  ? 'Update user details'
+                  : activeSection === 'communities'
+                    ? editingId ? 'Update community details' : 'Create a community'
+                    : activeSection === 'events'
+                      ? editingId ? 'Update event details' : 'Create an event'
+                        : activeSection === 'content'
+                          ? editingId ? 'Update article details' : 'Create an article'
+                      : editingId ? 'Update record details' : 'Create a new record'
+              )}
             </p>
             <p className="mt-1 text-xs text-navy-500">
-              {activeSection === 'users'
-                ? 'Changes are saved to the database. Updating an email address clears its previous email verification.'
-                : activeSection === 'communities'
-                  ? 'Changes are saved to the database. Existing members and coordinators are retained.'
-                  : activeSection === 'events'
-                    ? 'Events are saved to the database. New events start as drafts; registrations are retained.'
-                    : activeSection === 'content'
-                      ? 'Article changes are saved to the database. New articles start as drafts.'
-                    : 'Fill in the information below to manage this demo record.'}
+              {t(
+                activeSection === 'users'
+                  ? 'Changes are saved to the database. Updating an email address clears its previous email verification.'
+                  : activeSection === 'communities'
+                    ? 'Changes are saved to the database. Existing members and coordinators are retained.'
+                    : activeSection === 'events'
+                      ? 'Events are saved to the database. New events start as drafts; registrations are retained.'
+                      : activeSection === 'content'
+                        ? 'Article changes are saved to the database. New articles start as drafts.'
+                      : 'Fill in the information below to manage this demo record.'
+              )}
             </p>
           </div>
 
           <label className="block text-sm font-semibold text-navy-700">
-            {activeSection === 'users'
-              ? 'User Name'
-              : activeSection === 'communities' ? 'Community Name' : 'Title'}
+            {t(
+              activeSection === 'users'
+                ? 'User Name'
+                : activeSection === 'communities' ? 'Community Name' : 'Title'
+            )}
             <input
               required
               value={form.title}
@@ -3046,11 +3115,11 @@ export default function Admin() {
                   title: event.target.value,
                 }))
               }
-              placeholder={
+              placeholder={t(
                 activeSection === 'users'
                   ? 'Enter user name'
                   : activeSection === 'communities' ? 'Enter community name' : 'Enter name or title'
-              }
+              )}
               className="input-field mt-2"
             />
           </label>
@@ -3058,7 +3127,7 @@ export default function Admin() {
           {activeSection === 'users' ? (
             <>
               <label className="block text-sm font-semibold text-navy-700">
-                Email
+                {t('Email')}
                 <input
                   type="email"
                   required
@@ -3068,7 +3137,7 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Mobile
+                {t('Mobile')}
                 <input
                   type="tel"
                   required
@@ -3078,11 +3147,11 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Role
+                {t('Role')}
                 <input value={form.category} readOnly className="input-field mt-2 bg-gray-50" />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                City
+                {t('City')}
                 <input
                   value={form.city}
                   onChange={(event) => setForm((current) => ({ ...current, city: event.target.value }))}
@@ -3090,7 +3159,7 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Profession
+                {t('Profession')}
                 <input
                   value={form.profession}
                   onChange={(event) => setForm((current) => ({ ...current, profession: event.target.value }))}
@@ -3098,7 +3167,7 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Age Range
+                {t('Age Range')}
                 <input
                   value={form.age_range}
                   onChange={(event) => setForm((current) => ({ ...current, age_range: event.target.value }))}
@@ -3106,7 +3175,7 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Preferred Language
+                {t('Preferred Language')}
                 <input
                   value={form.preferred_language}
                   onChange={(event) => setForm((current) => ({ ...current, preferred_language: event.target.value }))}
@@ -3117,7 +3186,7 @@ export default function Admin() {
           ) : activeSection === 'communities' ? (
             <>
               <label className="block text-sm font-semibold text-navy-700">
-                Category
+                {t('Category')}
                 <input
                   maxLength={255}
                   value={form.category}
@@ -3127,12 +3196,12 @@ export default function Admin() {
                       category: event.target.value,
                     }))
                   }
-                  placeholder="Enter category"
+                  placeholder={t('Enter category')}
                   className="input-field mt-2"
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Icon
+                {t('Icon')}
                 <input
                   maxLength={20}
                   value={form.icon}
@@ -3142,12 +3211,12 @@ export default function Admin() {
                       icon: event.target.value,
                     }))
                   }
-                  placeholder="Optional icon or emoji"
+                  placeholder={t('Optional icon or emoji')}
                   className="input-field mt-2"
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                State
+                {t('State')}
                 <select
                   value={form.state_id}
                   onChange={(event) => setForm((current) => ({
@@ -3157,14 +3226,14 @@ export default function Admin() {
                   }))}
                   className="input-field mt-2"
                 >
-                  <option value="">Select state</option>
+                  <option value="">{t('Select state')}</option>
                  {eventStates.map((state) => (
   <option key={state.id} value={state.id}>{state.name}</option>
 ))}
                 </select>
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                District
+                {t('District')}
                 <select
                   value={form.district_id}
                   onChange={(event) => setForm((current) => ({
@@ -3174,14 +3243,14 @@ export default function Admin() {
                   disabled={!form.state_id}
                   className="input-field mt-2"
                 >
-                  <option value="">Select district</option>
+                  <option value="">{t('Select district')}</option>
                  {eventDistricts.map((district) => (
   <option key={district.id} value={district.id}>{district.name}</option>
 ))}
                 </select>
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Community Image
+                {t('Community Image')}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -3194,12 +3263,12 @@ export default function Admin() {
                     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
                     if (!allowedTypes.includes(file.type)) {
                       event.target.value = '';
-                      setCommunityNotice({ type: 'error', message: 'Please select a JPG, PNG, or WEBP image.' });
+                      setCommunityNotice({ type: 'error', message: t('Please select a JPG, PNG, or WEBP image.') });
                       return;
                     }
                     if (file.size > 5 * 1024 * 1024) {
                       event.target.value = '';
-                      setCommunityNotice({ type: 'error', message: 'Image size must be 5 MB or less.' });
+                      setCommunityNotice({ type: 'error', message: t('Image size must be 5 MB or less.') });
                       return;
                     }
                     setCommunityNotice(null);
@@ -3208,15 +3277,15 @@ export default function Admin() {
                   className="input-field mt-2"
                 />
                 <span className="mt-1 block text-xs font-normal text-slate-500">
-                  JPG, PNG, or WEBP. Maximum file size: 5 MB.
+                  {t('JPG, PNG, or WEBP. Maximum file size: 5 MB.')}
                 </span>
               </label>
               {communityImagePreview && (
                 <div className="space-y-2">
-                  <p className="text-sm font-semibold text-navy-700">Image Preview</p>
+                  <p className="text-sm font-semibold text-navy-700">{t('Image Preview')}</p>
                   <img
                     src={communityImagePreview}
-                    alt="Community preview"
+                    alt={t('Community preview')}
                     className="h-32 w-32 rounded-xl border border-gray-200 object-cover"
                   />
                 </div>
@@ -3233,13 +3302,13 @@ export default function Admin() {
                   }
                   className="h-4 w-4 rounded border-navy-300 text-navy-900 focus:ring-navy-700"
                 />
-                Featured community
+                {t('Featured community')}
               </label>
             </>
           ) : activeSection === 'content' ? (
             <>
               <label className="block text-sm font-semibold text-navy-700">
-                Category
+                {t('Category')}
                 <input
                   required
                   maxLength={100}
@@ -3249,7 +3318,7 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Public figure or person (optional)
+                {t('Public figure or person (optional)')}
                 <input
                   value={form.person_name}
                   onChange={(event) => setForm((current) => ({ ...current, person_name: event.target.value }))}
@@ -3257,7 +3326,7 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Excerpt
+                {t('Excerpt')}
                 <textarea
                   rows={3}
                   maxLength={65535}
@@ -3272,7 +3341,7 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Article body
+                {t('Article body')}
                 <textarea
                   rows={8}
                   value={form.body}
@@ -3286,7 +3355,7 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Source / reference links (one URL per line)
+                {t('Source / reference links (one URL per line)')}
                 <textarea
                   rows={3}
                   value={form.source_links}
@@ -3298,14 +3367,14 @@ export default function Admin() {
           ) : activeSection === 'events' ? (
             <>
               <label className="block text-sm font-semibold text-navy-700">
-                Category
+                {t('Category')}
                 <select value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))} className="input-field mt-2">
-                  <option value="">Select category</option>
-                  {['Community', 'Education', 'Health', 'Environment', 'Social', 'Cultural', 'Political Awareness', 'Other'].map((category) => <option key={category} value={category}>{category}</option>)}
+                  <option value="">{t('Select category')}</option>
+                  {['Community', 'Education', 'Health', 'Environment', 'Social', 'Cultural', 'Political Awareness', 'Other'].map((category) => <option key={category} value={category}>{t(category)}</option>)}
                 </select>
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                State (Optional)
+                {t('State (Optional)')}
                 <select
                   value={form.state_id}
                   onChange={(event) => setForm((current) => ({
@@ -3315,7 +3384,7 @@ export default function Admin() {
                   }))}
                   className="input-field mt-2"
                 >
-                  <option value="">All India / No specific state</option>
+                  <option value="">{t('All India / No specific state')}</option>
                   {eventStates.map((state) => (
                     <option key={state.id} value={state.id}>
                       {state.name}
@@ -3324,14 +3393,14 @@ export default function Admin() {
                 </select>
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                District (Optional)
+                {t('District (Optional)')}
                 <select
                   value={form.district_id}
                   onChange={(event) => setForm((current) => ({ ...current, district_id: event.target.value }))}
                   className="input-field mt-2"
                   disabled={!form.state_id}
                 >
-                  <option value="">All districts / No specific district</option>
+                  <option value="">{t('All districts / No specific district')}</option>
                   {eventDistricts.map((district) => (
                     <option key={district.id} value={district.id}>
                       {district.name}
@@ -3340,11 +3409,11 @@ export default function Admin() {
                 </select>
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Venue
-                <input value={form.venue} onChange={(event) => setForm((current) => ({ ...current, venue: event.target.value }))} className="input-field mt-2" placeholder="Enter venue" />
+                {t('Venue')}
+                <input value={form.venue} onChange={(event) => setForm((current) => ({ ...current, venue: event.target.value }))} className="input-field mt-2" placeholder={t('Enter venue')} />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Event Image (Optional)
+                {t('Event Image (Optional)')}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -3353,12 +3422,12 @@ export default function Admin() {
                     const file = event.target.files?.[0] || null;
                     if (!file) return;
                     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-                      setEventNotice({ type: 'error', message: 'Please choose a JPG, PNG, or WEBP image.' });
+                      setEventNotice({ type: 'error', message: t('Please choose a JPG, PNG, or WEBP image.') });
                       event.target.value = '';
                       return;
                     }
                     if (file.size > 5 * 1024 * 1024) {
-                      setEventNotice({ type: 'error', message: 'Image size must be 5 MB or less.' });
+                      setEventNotice({ type: 'error', message: t('Image size must be 5 MB or less.') });
                       event.target.value = '';
                       return;
                     }
@@ -3367,13 +3436,13 @@ export default function Admin() {
                     setEventNotice(null);
                   }}
                 />
-                <span className="mt-1 block text-xs font-normal text-slate-500">JPG, PNG or WEBP · Maximum 5 MB</span>
+                <span className="mt-1 block text-xs font-normal text-slate-500">{t('JPG, PNG or WEBP · Maximum 5 MB')}</span>
                 {eventImagePreview && (
-                  <img src={eventImagePreview} alt="Event preview" className="mt-3 h-36 w-full rounded-xl object-cover" />
+                  <img src={eventImagePreview} alt={t('Event preview')} className="mt-3 h-36 w-full rounded-xl object-cover" />
                 )}
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Community
+                {t('Community')}
                 <select
                   value={form.community_id}
                   onChange={(event) =>
@@ -3384,14 +3453,14 @@ export default function Admin() {
                   }
                   className="input-field mt-2"
                 >
-                  <option value="">No community</option>
+                  <option value="">{t('No community')}</option>
                   {eventCommunities.map((community) => (
                     <option key={community.id} value={community.id}>{community.name}</option>
                   ))}
                 </select>
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Starts at
+                {t('Starts at')}
                 <input
                   type="datetime-local"
                   required
@@ -3406,7 +3475,7 @@ export default function Admin() {
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Ends at
+                {t('Ends at')}
                 <input
                   type="datetime-local"
                   min={form.starts_at || undefined}
@@ -3424,7 +3493,7 @@ export default function Admin() {
           ) : (
             <>
               <label className="block text-sm font-semibold text-navy-700">
-                Category
+                {t('Category')}
                 <input
                   value={form.category}
                   onChange={(event) =>
@@ -3433,12 +3502,12 @@ export default function Admin() {
                       category: event.target.value,
                     }))
                   }
-                  placeholder="Enter category"
+                  placeholder={t('Enter category')}
                   className="input-field mt-2"
                 />
               </label>
               <label className="block text-sm font-semibold text-navy-700">
-                Location / State
+                {t('Location / State')}
                 <input
                   value={form.location}
                   onChange={(event) =>
@@ -3447,7 +3516,7 @@ export default function Admin() {
                       location: event.target.value,
                     }))
                   }
-                  placeholder="Enter location"
+                  placeholder={t('Enter location')}
                   className="input-field mt-2"
                 />
               </label>
@@ -3458,9 +3527,9 @@ export default function Admin() {
             activeSection !== 'content' &&
             activeSection !== 'reports' && (
             <label className="block text-sm font-semibold text-navy-700">
-              {activeSection === 'communities' || activeSection === 'events'
+              {t(activeSection === 'communities' || activeSection === 'events'
                 ? 'Description'
-                : 'Description / Summary'}
+                : 'Description / Summary')}
               <textarea
                 rows={4}
                 value={form.description}
@@ -3470,7 +3539,7 @@ export default function Admin() {
                     description: event.target.value,
                   }))
                 }
-                placeholder="Write a short description..."
+                placeholder={t('Write a short description...')}
                 className="input-field mt-2 resize-y"
               />
             </label>
@@ -3483,8 +3552,7 @@ export default function Admin() {
             activeSection !== 'reports' && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
             <p className="text-xs leading-relaxed text-amber-800">
-              Demo entry only. This information is not saved to a server and
-              will reset when the page reloads.
+              {t('Demo entry only. This information is not saved to a server and will reset when the page reloads.')}
             </p>
             </div>
           )}
@@ -3495,7 +3563,7 @@ export default function Admin() {
               onClick={() => setEditorOpen(false)}
               className="flex-1 rounded-xl border border-navy-200 px-4 py-3 text-sm font-bold text-navy-700 transition hover:bg-navy-50"
             >
-              Cancel
+              {t('Cancel')}
             </button>
 
             <button
@@ -3508,20 +3576,22 @@ export default function Admin() {
               }
               className="flex-1 rounded-xl bg-navy-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-navy-800"
             >
-              {activeSection === 'users' && userFormSaving ||
-                activeSection === 'communities' && communityFormSaving ||
-                activeSection === 'events' && eventFormSaving ||
-                activeSection === 'content' && contentFormSaving
-                ? 'Saving...'
-                : activeSection === 'users'
-                  ? 'Save Changes'
-                  : activeSection === 'communities'
-                    ? editingId ? 'Save Changes' : 'Create Community'
-                    : activeSection === 'events'
-                      ? editingId ? 'Save Changes' : 'Create Event'
-                      : activeSection === 'content'
-                        ? editingId ? 'Save Changes' : 'Create Article'
-                    : editingId ? 'Update Entry' : 'Save Entry'}
+              {t(
+                activeSection === 'users' && userFormSaving ||
+                  activeSection === 'communities' && communityFormSaving ||
+                  activeSection === 'events' && eventFormSaving ||
+                  activeSection === 'content' && contentFormSaving
+                  ? 'Saving...'
+                  : activeSection === 'users'
+                    ? 'Save Changes'
+                    : activeSection === 'communities'
+                      ? editingId ? 'Save Changes' : 'Create Community'
+                      : activeSection === 'events'
+                        ? editingId ? 'Save Changes' : 'Create Event'
+                        : activeSection === 'content'
+                          ? editingId ? 'Save Changes' : 'Create Article'
+                      : editingId ? 'Update Entry' : 'Save Entry'
+              )}
             </button>
           </div>
         </form>
@@ -3530,11 +3600,11 @@ export default function Admin() {
       <Modal
         isOpen={contentDetailsOpen}
         onClose={() => setContentDetailsOpen(false)}
-        title="Article Details"
+        title={t('Article Details')}
       >
         {contentDetailsLoading ? (
           <p role="status" className="py-8 text-center text-sm text-navy-500">
-            Loading article details...
+            {t('Loading article details...')}
           </p>
         ) : contentDetailsError ? (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -3544,7 +3614,7 @@ export default function Admin() {
               onClick={() => openContentDetails(contentDetailsId)}
               className="mt-3 font-bold underline"
             >
-              Retry
+              {t('Retry')}
             </button>
           </div>
         ) : contentDetails ? (
@@ -3554,30 +3624,30 @@ export default function Admin() {
               <p className="mt-1 text-xs text-navy-500">Slug: {contentDetails.slug}</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <p><span className="font-semibold">Status:</span> {formatContentStatus(contentDetails.status)}</p>
-              <p><span className="font-semibold">Category:</span> {contentDetails.category || 'General'}</p>
-              <p><span className="font-semibold">Person:</span> {contentDetails.person_name || 'Not specified'}</p>
-              <p><span className="font-semibold">Author:</span> {contentDetails.author?.name || 'No linked user author'}</p>
-              <p><span className="font-semibold">Published:</span> {formatAdminDate(contentDetails.published_at, true)}</p>
-              <p><span className="font-semibold">Reviewed:</span> {formatAdminDate(contentDetails.reviewed_at, true)}</p>
-              <p><span className="font-semibold">Created:</span> {formatAdminDate(contentDetails.created_at, true)}</p>
+              <p><span className="font-semibold">{t('Status')}:</span> {t(formatContentStatus(contentDetails.status))}</p>
+              <p><span className="font-semibold">{t('Category')}:</span> {t(contentDetails.category || 'General')}</p>
+              <p><span className="font-semibold">{t('Public figure or person (optional)').replace(/\s*\(optional\)/i, '')}:</span> {contentDetails.person_name || t('Not provided')}</p>
+              <p><span className="font-semibold">{t('Author / Published').split(' / ')[0]}:</span> {contentDetails.author?.name || t('No linked user author')}</p>
+              <p><span className="font-semibold">{t('Published')}:</span> {formatAdminDate(contentDetails.published_at, true, intlLocale)}</p>
+              <p><span className="font-semibold">{t('Verified')}:</span> {formatAdminDate(contentDetails.reviewed_at, true, intlLocale)}</p>
+              <p><span className="font-semibold">{t('Submitted At')}:</span> {formatAdminDate(contentDetails.created_at, true, intlLocale)}</p>
             </div>
             {contentDetails.image_url && <img src={contentDetails.image_url} alt="" className="max-h-72 w-full rounded-xl object-cover" />}
             <div>
-              <h3 className="font-bold text-navy-900">Excerpt</h3>
+              <h3 className="font-bold text-navy-900">{t('Excerpt')}</h3>
               <p className="mt-2 whitespace-pre-wrap rounded-xl bg-navy-50 p-4 text-navy-700">
-                {contentDetails.excerpt || 'No excerpt provided.'}
+                {contentDetails.excerpt || t('No excerpt provided.')}
               </p>
             </div>
             <div>
-              <h3 className="font-bold text-navy-900">Article body</h3>
+              <h3 className="font-bold text-navy-900">{t('Article body')}</h3>
               <p className="mt-2 whitespace-pre-wrap rounded-xl bg-navy-50 p-4 text-navy-700">
-                {contentDetails.body || 'No article body provided.'}
+                {contentDetails.body || t('No article body provided.')}
               </p>
             </div>
             {contentDetails.source_links?.length > 0 && (
               <div>
-                <h3 className="font-bold text-navy-900">Sources and references</h3>
+                <h3 className="font-bold text-navy-900">{t('Sources and references')}</h3>
                 <ul className="mt-2 list-inside list-disc space-y-1">
                   {contentDetails.source_links.map((source) => (
                     <li key={source}><a href={source} target="_blank" rel="noreferrer" className="break-all text-saffron-700 underline">{source}</a></li>
@@ -3597,7 +3667,7 @@ export default function Admin() {
           setPage(1);
           setReportNotice({
             type: 'success',
-            message: 'Report created successfully.',
+            message: t('Report created successfully.'),
           });
         }}
       />
@@ -3605,17 +3675,17 @@ export default function Admin() {
       <Modal
         isOpen={reportDetailsOpen}
         onClose={() => setReportDetailsOpen(false)}
-        title="Report Details"
+        title={t('Report Details')}
       ></Modal>
 
       <Modal
         isOpen={reportDetailsOpen}
         onClose={() => setReportDetailsOpen(false)}
-        title="Report Details"
+        title={t('Report Details')}
       >
         {reportDetailsLoading ? (
           <p role="status" className="py-8 text-center text-sm text-navy-500">
-            Loading report details...
+            {t('Loading report details...')}
           </p>
         ) : reportDetailsError ? (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -3625,31 +3695,31 @@ export default function Admin() {
               onClick={() => openReportDetails(reportDetailsId)}
               className="mt-3 font-bold underline"
             >
-              Retry
+              {t('Retry')}
             </button>
           </div>
         ) : reportDetails ? (
           <div className="space-y-5 text-sm">
             <div>
               <p className="font-bold text-navy-900">{reportDetails.title}</p>
-              <p className="mt-1 text-navy-500">{reportDetails.description || 'No description provided.'}</p>
+              <p className="mt-1 text-navy-500">{reportDetails.description || t('No description provided.')}</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <p><span className="font-semibold">Scope:</span> {reportDetails.scope}</p>
-              <p><span className="font-semibold">Status:</span> {mapAdminPublishedRecord(reportDetails).status}</p>
-              <p><span className="font-semibold">Published:</span> {formatAdminDate(reportDetails.published_at, true)}</p>
-              <p><span className="font-semibold">File attached:</span> {reportDetails.has_file ? 'Yes' : 'No'}</p>
+              <p><span className="font-semibold">{t('Scope')}:</span> {t(reportDetails.scope)}</p>
+              <p><span className="font-semibold">{t('Status')}:</span> {t(mapAdminPublishedRecord(reportDetails).status)}</p>
+              <p><span className="font-semibold">{t('Published')}:</span> {formatAdminDate(reportDetails.published_at, true, intlLocale)}</p>
+              <p><span className="font-semibold">{t('File attached:')}</span> {reportDetails.has_file ? t('Yes') : t('No')}</p>
             </div>
             <div>
-              <h3 className="font-bold text-navy-900">Methodology</h3>
+              <h3 className="font-bold text-navy-900">{t('Methodology')}</h3>
               <p className="mt-2 whitespace-pre-wrap rounded-xl bg-navy-50 p-4 text-navy-700">
-                {reportDetails.methodology || 'No methodology provided.'}
+                {reportDetails.methodology || t('No methodology provided.')}
               </p>
             </div>
             <div>
-              <h3 className="font-bold text-navy-900">Data sources</h3>
+              <h3 className="font-bold text-navy-900">{t('Data Sources')}</h3>
               <p className="mt-2 whitespace-pre-wrap rounded-xl bg-navy-50 p-4 text-navy-700">
-                {reportDetails.data_sources || 'No data sources provided.'}
+                {reportDetails.data_sources || t('No data sources provided.')}
               </p>
             </div>
           </div>
@@ -3659,11 +3729,11 @@ export default function Admin() {
       <Modal
         isOpen={communityDetailsOpen}
         onClose={() => setCommunityDetailsOpen(false)}
-        title="Community Details"
+        title={t('Community Details')}
       >
         {communityDetailsLoading ? (
           <p role="status" className="py-8 text-center text-sm text-navy-500">
-            Loading community details...
+            {t('Loading community details...')}
           </p>
         ) : communityDetailsError ? (
           <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -3673,18 +3743,18 @@ export default function Admin() {
           <div className="space-y-5 text-sm">
             <div>
               <p className="font-bold text-navy-900">{communityDetails.name}</p>
-              <p className="mt-1 text-navy-500">{communityDetails.description || 'No description provided.'}</p>
+              <p className="mt-1 text-navy-500">{communityDetails.description || t('No description provided.')}</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <p><span className="font-semibold">Category:</span> {communityDetails.category || 'General'}</p>
-              <p><span className="font-semibold">Status:</span> {communityDetails.status}</p>
-              <p><span className="font-semibold">Members:</span> {communityDetails.members_count}</p>
-              <p><span className="font-semibold">Coordinators:</span> {communityDetails.coordinators_count}</p>
-              <p><span className="font-semibold">Featured:</span> {communityDetails.featured ? 'Yes' : 'No'}</p>
+              <p><span className="font-semibold">{t('Category')}:</span> {t(communityDetails.category || 'General')}</p>
+              <p><span className="font-semibold">{t('Status')}:</span> {t(communityDetails.status)}</p>
+              <p><span className="font-semibold">{t('Members')}:</span> {communityDetails.members_count}</p>
+              <p><span className="font-semibold">{t('Coordinators')}:</span> {communityDetails.coordinators_count}</p>
+              <p><span className="font-semibold">{t('Featured')}:</span> {communityDetails.featured ? t('Yes') : t('No')}</p>
               <p><span className="font-semibold">Slug:</span> {communityDetails.slug}</p>
             </div>
             <div>
-              <h3 className="font-bold text-navy-900">Coordinators</h3>
+              <h3 className="font-bold text-navy-900">{t('Coordinators')}</h3>
               {communityDetails.coordinators?.length ? (
                 <ul className="mt-2 divide-y divide-navy-100 rounded-xl border border-navy-100">
                   {communityDetails.coordinators.map((coordinator) => (
@@ -3693,17 +3763,17 @@ export default function Admin() {
                       className="flex items-center justify-between gap-3 px-4 py-3"
                     >
                       <div>
-                        <p className="font-semibold text-navy-800">{coordinator.name || 'User unavailable'}</p>
+                        <p className="font-semibold text-navy-800">{coordinator.name || t('User unavailable')}</p>
                         {coordinator.email && <p className="mt-1 text-xs text-navy-500">{coordinator.email}</p>}
                       </div>
                       <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${coordinator.is_active ? getStatusStyle('Active') : getStatusStyle('Closed')}`}>
-                        {coordinator.is_active ? 'Active' : 'Inactive'}
+                        {coordinator.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-xs text-navy-500">No coordinators assigned.</p>
+                <p className="mt-2 text-xs text-navy-500">{t('No coordinators assigned.')}</p>
               )}
             </div>
           </div>
@@ -3713,11 +3783,11 @@ export default function Admin() {
       <Modal
         isOpen={issueDetailsOpen}
         onClose={() => setIssueDetailsOpen(false)}
-        title="Issue Details"
+        title={t('Issue Details')}
       >
         {issueDetailsLoading ? (
           <p role="status" className="py-8 text-center text-sm text-navy-500">
-            Loading issue details...
+            {t('Loading issue details...')}
           </p>
         ) : issueDetailsError ? (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -3727,7 +3797,7 @@ export default function Admin() {
               onClick={() => openIssueDetails(issueDetailsId)}
               className="mt-3 font-bold underline"
             >
-              Retry
+              {t('Retry')}
             </button>
           </div>
         ) : issueDetails ? (
@@ -3735,66 +3805,66 @@ export default function Admin() {
             <div>
               <p className="font-bold text-navy-900">{issueDetails.title}</p>
               <p className="mt-1 text-xs text-navy-500">
-                Tracking ID: {issueDetails.tracking_id}
+                {t('Tracking ID')}: {issueDetails.tracking_id}
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <p><span className="font-semibold">Category:</span> {issueDetails.category}</p>
-              <p><span className="font-semibold">Status:</span> {issueDetails.status}</p>
-              <p><span className="font-semibold">Visibility:</span> {issueDetails.visibility}</p>
-              <p><span className="font-semibold">Location:</span> {
-                [issueDetails.district?.name, issueDetails.state?.name].filter(Boolean).join(', ') || 'Not provided'
+              <p><span className="font-semibold">{t('Category')}:</span> {t(issueDetails.category)}</p>
+              <p><span className="font-semibold">{t('Status')}:</span> {t(issueDetails.status)}</p>
+              <p><span className="font-semibold">{t('Visibility')}:</span> {t(issueDetails.visibility)}</p>
+              <p><span className="font-semibold">{t('Location:')}</span> {
+                [issueDetails.district?.name, issueDetails.state?.name].filter(Boolean).join(', ') || t('Not provided')
               }</p>
-              <p><span className="font-semibold">Reported:</span> {
-                formatAdminDate(issueDetails.created_at, true)
+              <p><span className="font-semibold">{t('Reported:')}</span> {
+                formatAdminDate(issueDetails.created_at, true, intlLocale)
               }</p>
-              <p><span className="font-semibold">Suggestions:</span> {issueDetails.suggestions_count}</p>
+              <p><span className="font-semibold">{t('Suggestions:')}</span> {issueDetails.suggestions_count}</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <h3 className="font-bold text-navy-900">Reporter</h3>
-                <p className="mt-1 text-navy-600">{issueDetails.reporter?.name || 'Reporter unavailable'}</p>
+                <h3 className="font-bold text-navy-900">{t('Reporter')}</h3>
+                <p className="mt-1 text-navy-600">{issueDetails.reporter?.name || t('Reporter unavailable')}</p>
                 {issueDetails.reporter?.email && (
                   <p className="mt-1 text-xs text-navy-500">{issueDetails.reporter.email}</p>
                 )}
               </div>
               <div>
-                <h3 className="font-bold text-navy-900">Reviewer</h3>
-                <p className="mt-1 text-navy-600">{issueDetails.reviewer?.name || 'Not assigned'}</p>
+                <h3 className="font-bold text-navy-900">{t('Reviewer')}</h3>
+                <p className="mt-1 text-navy-600">{issueDetails.reviewer?.name || t('Not assigned')}</p>
                 {issueDetails.reviewer?.email && (
                   <p className="mt-1 text-xs text-navy-500">{issueDetails.reviewer.email}</p>
                 )}
               </div>
             </div>
             <div>
-              <h3 className="font-bold text-navy-900">Original description</h3>
+              <h3 className="font-bold text-navy-900">{t('Original description')}</h3>
               <p className="mt-2 whitespace-pre-wrap rounded-xl bg-navy-50 p-4 text-navy-700">
                 {issueDetails.description}
               </p>
             </div>
             <div>
-              <h3 className="font-bold text-navy-900">Status history</h3>
+              <h3 className="font-bold text-navy-900">{t('Status history')}</h3>
               {issueDetails.updates?.length ? (
                 <ol className="mt-2 space-y-3">
                   {issueDetails.updates.map((update) => (
                     <li key={update.id} className="rounded-xl border border-navy-100 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${getStatusStyle(update.status)}`}>
-                          {update.status}
+                          {t(update.status)}
                         </span>
                         <span className="text-xs text-navy-400">
-                          {formatAdminDate(update.created_at, true)}
+                          {formatAdminDate(update.created_at, true, intlLocale)}
                         </span>
                       </div>
                       {update.note && <p className="mt-2 text-navy-700">{update.note}</p>}
                       {update.user?.name && (
-                        <p className="mt-2 text-xs text-navy-500">By {update.user.name}</p>
+                        <p className="mt-2 text-xs text-navy-500">{t('By {name}', { name: update.user.name })}</p>
                       )}
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="mt-2 text-xs text-navy-500">No status history recorded.</p>
+                <p className="mt-2 text-xs text-navy-500">{t('No status history recorded.')}</p>
               )}
             </div>
           </div>
@@ -3802,13 +3872,51 @@ export default function Admin() {
       </Modal>
 
       <Modal
+        isOpen={eventRegistrationsOpen}
+        onClose={() => setEventRegistrationsOpen(false)}
+        title={t('Event Registrations')}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-navy-500">
+            {t('Registered citizens across events within your assigned administration scope.')}
+          </p>
+          {eventRegistrationsLoading ? (
+            <p role="status" className="py-8 text-center text-sm text-navy-500">{t('Loading registrations...')}</p>
+          ) : eventRegistrationsError ? (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <p>{eventRegistrationsError}</p>
+              <button type="button" onClick={openEventRegistrations} className="mt-3 font-bold underline">{t('Retry')}</button>
+            </div>
+          ) : eventRegistrations.length ? (
+            <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
+              {eventRegistrations.map((participant) => (
+                <article key={`${participant.event_id}-${participant.id}`} className="rounded-xl border border-navy-100 p-4">
+                  <p className="mb-2 text-sm font-bold text-navy-900">{participant.event_title}</p>
+                  <div className="grid gap-1 text-xs text-navy-600 sm:grid-cols-2">
+                    <p><span className="font-semibold">{t('Name')}:</span> {participant.full_name || t('Name unavailable')}</p>
+                    <p><span className="font-semibold">{t('Email')}:</span> {participant.email || t('Email unavailable')}</p>
+                    <p><span className="font-semibold">{t('Mobile')}:</span> {participant.mobile || t('Mobile unavailable')}</p>
+                    <p><span className="font-semibold">{t('City')}:</span> {participant.city || '—'}</p>
+                    {participant.notes && <p className="whitespace-pre-wrap sm:col-span-2"><span className="font-semibold">{t('Notes')}:</span> {participant.notes}</p>}
+                    <p className="text-navy-400 sm:col-span-2">{participant.registered_at ? formatAdminDate(participant.registered_at, true, intlLocale) : ''}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-navy-200 px-4 py-8 text-center text-sm text-navy-500">{t('No registrations found.')}</p>
+          )}
+        </div>
+      </Modal>
+
+      <Modal
         isOpen={eventDetailsOpen}
         onClose={() => setEventDetailsOpen(false)}
-        title="Event Details"
+        title={t('Event Details')}
       >
         {eventDetailsLoading ? (
           <p role="status" className="py-8 text-center text-sm text-navy-500">
-            Loading event details...
+            {t('Loading event details...')}
           </p>
         ) : eventDetailsError ? (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -3818,23 +3926,40 @@ export default function Admin() {
               onClick={() => openEventDetails(eventDetailsId)}
               className="mt-3 font-bold underline"
             >
-              Retry
+              {t('Retry')}
             </button>
           </div>
         ) : eventDetails ? (
           <div className="space-y-5 text-sm">
             <div>
               <p className="font-bold text-navy-900">{eventDetails.title}</p>
-              <p className="mt-1 text-navy-500">{eventDetails.description || 'No description provided.'}</p>
+              <p className="mt-1 text-navy-500">{eventDetails.description || t('No description provided.')}</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <p><span className="font-semibold">Status:</span> {mapAdminEvent(eventDetails).status}</p>
-              <p><span className="font-semibold">Community:</span> {eventDetails.community?.name || 'Not associated'}</p>
-              <p><span className="font-semibold">Starts:</span> {formatAdminDate(eventDetails.starts_at, true)}</p>
-              <p><span className="font-semibold">Ends:</span> {formatAdminDate(eventDetails.ends_at, true)}</p>
-              <p><span className="font-semibold">Registrations:</span> {eventDetails.registrations_count}</p>
-              <p><span className="font-semibold">Created by:</span> {eventDetails.creator?.name || 'No linked user account'}</p>
+              <p><span className="font-semibold">{t('Status')}:</span> {t(mapAdminEvent(eventDetails).status)}</p>
+              <p><span className="font-semibold">{t('Community')}:</span> {eventDetails.community?.name || t('Not associated')}</p>
+              <p><span className="font-semibold">{t('Starts:')}</span> {formatAdminDate(eventDetails.starts_at, true, intlLocale)}</p>
+              <p><span className="font-semibold">{t('Ends:')}</span> {formatAdminDate(eventDetails.ends_at, true, intlLocale)}</p>
+              <p><span className="font-semibold">{t('Registrations:')}</span> {eventDetails.registrations_count}</p>
+              <p><span className="font-semibold">{t('Created by:')}</span> {eventDetails.creator?.name || t('No linked user account')}</p>
             </div>
+            {eventDetails.approval_status && eventDetails.approval_status !== 'not_required' && (
+              <div className="rounded-xl border border-saffron-100 bg-saffron-50/60 p-4">
+                <p className="font-semibold text-navy-900">
+                  {t('Proposal review')}: {t(eventDetails.approval_status)}
+                </p>
+                {eventDetails.approval_feedback && (
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-navy-700">
+                    {eventDetails.approval_feedback}
+                  </p>
+                )}
+                {eventDetails.reviewer?.name && (
+                  <p className="mt-2 text-xs text-navy-500">
+                    {t('Reviewed by')} {eventDetails.reviewer.name}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         ) : null}
       </Modal>
@@ -3842,10 +3967,10 @@ export default function Admin() {
       <Modal
         isOpen={userDetailsOpen}
         onClose={() => setUserDetailsOpen(false)}
-        title="User Details"
+        title={t('User Details')}
       >
         {userDetailsLoading ? (
-          <p role="status" className="py-8 text-center text-sm text-navy-500">Loading user details...</p>
+          <p role="status" className="py-8 text-center text-sm text-navy-500">{t('Loading user details...')}</p>
         ) : userDetailsError ? (
           <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {userDetailsError}
@@ -3858,18 +3983,18 @@ export default function Admin() {
               <p className="mt-1 text-navy-500">{userDetails.mobile}</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <p><span className="font-semibold">Role:</span> {userDetails.role?.name || 'No role'}</p>
-              <p><span className="font-semibold">Status:</span> {userDetails.account_status}</p>
-              <p><span className="font-semibold">Location:</span> {
+              <p><span className="font-semibold">{t('Role')}:</span> {t(userDetails.role?.name || 'No role')}</p>
+              <p><span className="font-semibold">{t('Status')}:</span> {t(userDetails.account_status)}</p>
+              <p><span className="font-semibold">{t('Location:')}</span> {
                 [userDetails.profile?.city, userDetails.profile?.district, userDetails.profile?.state]
                   .filter(Boolean)
-                  .join(', ') || 'Not provided'
+                  .join(', ') || t('Not provided')
               }</p>
-              <p><span className="font-semibold">Profession:</span> {userDetails.profile?.profession || 'Not provided'}</p>
-              <p><span className="font-semibold">Email verified:</span> {userDetails.email_verified_at || 'No'}</p>
-              <p><span className="font-semibold">Mobile verified:</span> {userDetails.mobile_verified_at || 'No'}</p>
-              <p><span className="font-semibold">Admin verified:</span> {userDetails.admin_verified_at || 'No'}</p>
-              <p><span className="font-semibold">Registered:</span> {userDetails.created_at || 'Unknown'}</p>
+              <p><span className="font-semibold">{t('Profession')}:</span> {userDetails.profile?.profession || t('Not provided')}</p>
+              <p><span className="font-semibold">{t('Email verified:')}</span> {userDetails.email_verified_at || t('No')}</p>
+              <p><span className="font-semibold">{t('Mobile verified:')}</span> {userDetails.mobile_verified_at || t('No')}</p>
+              <p><span className="font-semibold">{t('Admin verified:')}</span> {userDetails.admin_verified_at || t('No')}</p>
+              <p><span className="font-semibold">{t('Registered:')}</span> {userDetails.created_at || t('Unknown')}</p>
             </div>
           </div>
         ) : null}
@@ -3879,6 +4004,7 @@ export default function Admin() {
 }
 
 function AdminAnnouncementManagement({ adminVerified }) {
+  const { t } = useLanguage();
   const [communities, setCommunities] = useState([]);
   const [communityId, setCommunityId] = useState('');
   const [loading, setLoading] = useState(true);
@@ -3901,7 +4027,7 @@ function AdminAnnouncementManagement({ adminVerified }) {
       })
       .catch((requestError) => {
         if (!cancelled) {
-          setError(getApiErrorMessage(requestError));
+          setError(getApiErrorMessage(requestError, t));
         }
       })
       .finally(() => {
@@ -3919,21 +4045,21 @@ function AdminAnnouncementManagement({ adminVerified }) {
     <section>
       <div className="mb-7">
         <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-saffron-700">
-          <span>ADMINISTRATION</span>
+          <span>{t('ADMINISTRATION')}</span>
           <ChevronRight size={13} />
-          <span>ANNOUNCEMENTS</span>
+          <span>{t('ANNOUNCEMENTS')}</span>
         </div>
         <h2 className="text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
-          Announcement Management
+          {t('Announcement Management')}
         </h2>
         <p className="mt-2 text-sm text-navy-500">
-          Create and manage community announcements within your assigned scope.
+          {t('Create and manage community announcements within your assigned scope.')}
         </p>
       </div>
 
       {loading ? (
         <p role="status" className="rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">
-          Loading your communities...
+          {t('Loading your communities...')}
         </p>
       ) : error ? (
         <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -3941,13 +4067,13 @@ function AdminAnnouncementManagement({ adminVerified }) {
         </p>
       ) : communities.length === 0 ? (
         <p className="rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">
-          No communities are available within your assigned scope.
+          {t('No communities are available within your assigned scope.')}
         </p>
       ) : (
         <>
           <label className="mb-6 block max-w-xl">
             <span className="mb-2 block text-sm font-semibold text-navy-700">
-              Community
+              {t('Community')}
             </span>
             <select
               value={communityId}
@@ -3974,6 +4100,7 @@ function AdminAnnouncementManagement({ adminVerified }) {
 }
 
 function AdminAccountManagement({ currentAdmin }) {
+  const { t } = useLanguage();
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -4113,10 +4240,10 @@ function AdminAccountManagement({ currentAdmin }) {
         : await createAdminAccount(payload);
 
       setNotice(
-        response.data?.message ||
+        t(response.data?.message ||
         (editing
           ? 'Administrator updated.'
-          : 'Administrator created successfully.')
+          : 'Administrator created successfully.'))
       );
 
       setEditing(null);
@@ -4124,7 +4251,7 @@ function AdminAccountManagement({ currentAdmin }) {
 
       await load();
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError));
+      setError(getApiErrorMessage(requestError, t));
     } finally {
       setSaving(false);
     }
@@ -4132,7 +4259,7 @@ function AdminAccountManagement({ currentAdmin }) {
 
   const edit = (account) => {
     if (String(account.id) === String(currentAdmin?.id)) {
-      setError('You cannot edit your own administrator account here.');
+      setError(t('You cannot edit your own administrator account here.'));
       return;
     }
 
@@ -4169,10 +4296,10 @@ function AdminAccountManagement({ currentAdmin }) {
         account.status === 'active' ? 'inactive' : 'active'
       );
 
-      setNotice('Administrator status updated.');
+      setNotice(t('Administrator status updated.'));
       await load();
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError));
+      setError(getApiErrorMessage(requestError, t));
     } finally {
       setSaving(false);
     }
@@ -4180,17 +4307,20 @@ function AdminAccountManagement({ currentAdmin }) {
 
   const remove = async (account) => {
     if (String(account.id) === String(currentAdmin?.id)) {
-      setError('You cannot delete your own administrator account.');
+      setError(t('You cannot delete your own administrator account.'));
       return;
     }
 
     if (account.role?.slug === 'super-admin') {
-      setError('The primary Super Admin account cannot be deleted.');
+      setError(t('The primary Super Admin account cannot be deleted.'));
       return;
     }
 
     const confirmed = window.confirm(
-      `Are you sure you want to delete administrator "${account.name}" (${account.role?.name || account.role?.slug || 'Admin'})? Audit logs and platform records will be preserved.`
+      t('Are you sure you want to delete administrator "{name}" ({role})? Audit logs and platform records will be preserved.', {
+        name: account.name,
+        role: t(account.role?.name || account.role?.slug || 'Admin'),
+      })
     );
     if (!confirmed) return;
 
@@ -4204,10 +4334,10 @@ function AdminAccountManagement({ currentAdmin }) {
         setEditing(null);
         setForm(emptyForm);
       }
-      setNotice(response.data?.message || 'Administrator deleted successfully.');
+      setNotice(t(response.data?.message || 'Administrator deleted successfully.'));
       await load();
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError));
+      setError(getApiErrorMessage(requestError, t));
     } finally {
       setSaving(false);
     }
@@ -4222,10 +4352,10 @@ function AdminAccountManagement({ currentAdmin }) {
     <section>
       <div className="mb-6">
         <h2 className="text-2xl font-extrabold text-navy-900">
-          Administrator Management
+          {t('Administrator Management')}
         </h2>
         <p className="mt-2 text-sm text-navy-500">
-          Create and manage administrator accounts.
+          {t('Create and manage administrator accounts.')}
         </p>
       </div>
 
@@ -4251,10 +4381,10 @@ function AdminAccountManagement({ currentAdmin }) {
           onChange={(e) =>
             setForm({ ...form, name: e.target.value })
           }
-          placeholder="Full Name"
+          placeholder={t('Full Name')}
           className="input-field"
         />
-       
+
         <input
   required
   type="text"
@@ -4264,7 +4394,7 @@ function AdminAccountManagement({ currentAdmin }) {
   onChange={(e) =>
     setForm({ ...form, username: e.target.value })
   }
-  placeholder="Username"
+  placeholder={t('Username')}
   className="input-field"
 />
 
@@ -4277,7 +4407,7 @@ function AdminAccountManagement({ currentAdmin }) {
           onChange={(e) =>
             setForm({ ...form, mobile_number: e.target.value })
           }
-          placeholder="Mobile Number"
+          placeholder={t('Mobile Number')}
           className="input-field"
         />
 
@@ -4288,7 +4418,7 @@ function AdminAccountManagement({ currentAdmin }) {
           onChange={(e) =>
             setForm({ ...form, email: e.target.value })
           }
-          placeholder="Email"
+          placeholder={t('Email')}
           className="input-field"
         />
 
@@ -4306,10 +4436,10 @@ function AdminAccountManagement({ currentAdmin }) {
           }
           className="input-field"
         >
-          <option value="">Select Role</option>
+          <option value="">{t('Select Role')}</option>
           {roles.map((role) => (
             <option key={role.id} value={role.id}>
-              {role.name}
+              {t(role.name)}
             </option>
           ))}
         </select>
@@ -4325,7 +4455,7 @@ function AdminAccountManagement({ currentAdmin }) {
               onChange={(e) =>
                 setForm({ ...form, password: e.target.value })
               }
-              placeholder="Password (minimum 8 characters)"
+              placeholder={t('Password (minimum 8 characters)')}
               className="input-field"
             />
 
@@ -4341,7 +4471,7 @@ function AdminAccountManagement({ currentAdmin }) {
                   password_confirmation: e.target.value,
                 })
               }
-              placeholder="Confirm Password"
+              placeholder={t('Confirm Password')}
               className="input-field"
             />
           </>
@@ -4361,7 +4491,7 @@ function AdminAccountManagement({ currentAdmin }) {
             }
             className="input-field"
           >
-            <option value="">Select State</option>
+            <option value="">{t('Select State')}</option>
             {states.map((state) => (
               <option key={state.id} value={state.id}>
                 {state.name}
@@ -4383,7 +4513,7 @@ function AdminAccountManagement({ currentAdmin }) {
             }
             className="input-field"
           >
-            <option value="">Select District</option>
+            <option value="">{t('Select District')}</option>
             {districts.map((district) => (
               <option key={district.id} value={district.id}>
                 {district.name}
@@ -4404,7 +4534,7 @@ function AdminAccountManagement({ currentAdmin }) {
             }
             className="input-field"
           >
-            <option value="">Select Community</option>
+            <option value="">{t('Select Community')}</option>
             {communities.map((community) => (
               <option key={community.id} value={community.id}>
                 {community.name}
@@ -4420,10 +4550,10 @@ function AdminAccountManagement({ currentAdmin }) {
             className="rounded-xl bg-navy-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
           >
             {saving
-              ? 'Saving...'
+              ? t('Saving...')
               : editing
-                ? 'Save Changes'
-                : 'Create Administrator'}
+                ? t('Save Changes')
+                : t('Create Administrator')}
           </button>
 
           {editing && (
@@ -4437,7 +4567,7 @@ function AdminAccountManagement({ currentAdmin }) {
               }}
               className="rounded-xl border border-navy-200 px-4 py-3 text-sm font-bold"
             >
-              Cancel
+              {t('Cancel')}
             </button>
           )}
         </div>
@@ -4447,7 +4577,7 @@ function AdminAccountManagement({ currentAdmin }) {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search administrators"
+          placeholder={t('Search administrators')}
           className="input-field"
         />
 
@@ -4456,10 +4586,10 @@ function AdminAccountManagement({ currentAdmin }) {
           onChange={(e) => setRoleFilter(e.target.value)}
           className="input-field"
         >
-          <option value="">All Roles</option>
+          <option value="">{t('All Roles')}</option>
           {roles.map((role) => (
             <option key={role.id} value={role.id}>
-              {role.name}
+              {t(role.name)}
             </option>
           ))}
         </select>
@@ -4469,30 +4599,30 @@ function AdminAccountManagement({ currentAdmin }) {
           onChange={(e) => setStatusFilter(e.target.value)}
           className="input-field"
         >
-          <option value="">All Statuses</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
+          <option value="">{t('All Statuses')}</option>
+          <option value="active">{t('Active')}</option>
+          <option value="inactive">{t('Inactive')}</option>
         </select>
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-navy-100 bg-white">
         {loading ? (
           <p className="p-6 text-sm text-navy-500">
-            Loading administrators...
+            {t('Loading administrators...')}
           </p>
         ) : visibleAccounts.length === 0 ? (
           <p className="p-6 text-sm text-navy-400">
-            No administrators found.
+            {t('No administrators found.')}
           </p>
         ) : (
           <table className="w-full text-left text-sm">
             <thead className="border-b border-navy-100 bg-navy-50 text-xs uppercase text-navy-500">
               <tr>
-                <th className="p-4">Name / Contact</th>
-                <th className="p-4">Role</th>
-                <th className="p-4">Scope</th>
-                <th className="p-4">Status</th>
-                <th className="p-4">Actions</th>
+                <th className="p-4">{t('Name / Contact')}</th>
+                <th className="p-4">{t('Role')}</th>
+                <th className="p-4">{t('Scope')}</th>
+                <th className="p-4">{t('Status')}</th>
+                <th className="p-4">{t('Actions')}</th>
               </tr>
             </thead>
 
@@ -4510,12 +4640,12 @@ function AdminAccountManagement({ currentAdmin }) {
                       {account.email}
                     </p>
                     <p className="text-xs text-navy-400">
-                      {account.mobile_number || 'No mobile number'}
+                      {account.mobile_number || t('No mobile number')}
                     </p>
                   </td>
 
                   <td className="p-4">
-                    {account.role?.name || account.role?.slug}
+                    {t(account.role?.name || account.role?.slug)}
                   </td>
 
                   <td className="p-4">
@@ -4529,13 +4659,13 @@ function AdminAccountManagement({ currentAdmin }) {
                               : 'bg-amber-50 text-amber-700'
                           }`}
                         >
-                          {accountScope.label}
+                          {translateScopeLabel(accountScope.label, t)}
                         </span>
                       );
                     })()}
                   </td>
 
-                  <td className="p-4">{account.status}</td>
+                  <td className="p-4">{t(account.status === 'active' ? 'Active' : account.status === 'inactive' ? 'Inactive' : account.status)}</td>
 
                   <td className="p-4">
                     <div className="flex flex-wrap items-center gap-3">
@@ -4545,7 +4675,7 @@ function AdminAccountManagement({ currentAdmin }) {
                         onClick={() => edit(account)}
                         className="text-xs font-bold text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        Edit
+                        {t('Edit')}
                       </button>
 
                       <button
@@ -4555,8 +4685,8 @@ function AdminAccountManagement({ currentAdmin }) {
                         className="text-xs font-bold text-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {account.status === 'active'
-                          ? 'Deactivate'
-                          : 'Activate'}
+                          ? t('Deactivate')
+                          : t('Activate')}
                       </button>
 
                       {canManageAccount && (
@@ -4566,7 +4696,7 @@ function AdminAccountManagement({ currentAdmin }) {
                           onClick={() => remove(account)}
                           className="text-xs font-bold text-rose-700 hover:text-rose-800 disabled:opacity-40"
                         >
-                          Delete
+                          {t('Delete')}
                         </button>
                       )}
                     </div>
@@ -4967,6 +5097,7 @@ function Overview({ dashboard, loading, error, onNavigate, adminIdentity }) {
 }
 
 function Analytics() {
+  const { t, intlLocale } = useLanguage();
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -4985,7 +5116,7 @@ function Analytics() {
     }).then((response) => {
       if (!cancelled) setAnalytics(response.data?.data || null);
     }).catch((requestError) => {
-      if (!cancelled) setError(getApiErrorMessage(requestError));
+      if (!cancelled) setError(getApiErrorMessage(requestError, t));
     }).finally(() => {
       if (!cancelled) setLoading(false);
     });
@@ -5001,40 +5132,40 @@ function Analytics() {
     <section>
       <div className="mb-7 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-bold text-saffron-700"><BarChart3 size={15} />DATABASE ANALYTICS</div>
-          <h2 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">Analytics & Reports</h2>
-          <p className="mt-2 text-sm text-navy-500">Role-scoped statistics calculated from live database records.</p>
+          <div className="mb-2 flex items-center gap-2 text-xs font-bold text-saffron-700"><BarChart3 size={15} />{t('DATABASE ANALYTICS')}</div>
+          <h2 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">{t('Analytics & Reports')}</h2>
+          <p className="mt-2 text-sm text-navy-500">{t('Role-scoped statistics calculated from live database records.')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} className="input-field" aria-label="Analytics start date" />
-          <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="input-field" aria-label="Analytics end date" />
-          <select value={group} onChange={(event) => setGroup(event.target.value)} className="input-field" aria-label="Trend grouping">
-            <option value="monthly">Monthly</option>
-            <option value="yearly">Yearly</option>
+          <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} className="input-field" aria-label={t('Analytics start date')} />
+          <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="input-field" aria-label={t('Analytics end date')} />
+          <select value={group} onChange={(event) => setGroup(event.target.value)} className="input-field" aria-label={t('Trend grouping')}>
+            <option value="monthly">{t('Monthly')}</option>
+            <option value="yearly">{t('Yearly')}</option>
           </select>
         </div>
       </div>
 
-      {loading && <p role="status" className="mb-5 text-sm text-navy-500">Loading analytics...</p>}
+      {loading && <p role="status" className="mb-5 text-sm text-navy-500">{t('Loading analytics...')}</p>}
       {error && <p role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
       {!loading && Object.keys(statistics).length === 0 && (
-        <p className="mb-6 rounded-2xl border border-navy-100 bg-white p-6 text-center text-sm text-navy-400">No analytics data available for this scope.</p>
+        <p className="mb-6 rounded-2xl border border-navy-100 bg-white p-6 text-center text-sm text-navy-400">{t('No analytics data available for this scope.')}</p>
       )}
 
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Object.entries(statistics).map(([key, value]) => (
           <div key={key} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm">
-            <p className="text-3xl font-extrabold text-navy-900">{Number(value).toLocaleString('en-IN')}</p>
-            <p className="mt-2 text-sm font-bold text-navy-600">{key.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}</p>
+            <p className="text-3xl font-extrabold text-navy-900">{Number(value).toLocaleString(intlLocale)}</p>
+            <p className="mt-2 text-sm font-bold text-navy-600">{t(key.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()))}</p>
           </div>
         ))}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <div className="rounded-2xl border border-navy-100 bg-white p-6 shadow-sm">
-          <h3 className="font-extrabold text-navy-900">{group === 'yearly' ? 'Yearly' : 'Monthly'} Trend</h3>
-          {trend.length === 0 ? <p className="py-8 text-center text-sm text-navy-400">No trend records in the selected period.</p> : (
+          <h3 className="font-extrabold text-navy-900">{t(group === 'yearly' ? 'Yearly Trend' : 'Monthly Trend')}</h3>
+          {trend.length === 0 ? <p className="py-8 text-center text-sm text-navy-400">{t('No trend records in the selected period.')}</p> : (
             <div className="mt-5 space-y-4">
               {trend.map((item) => (
                 <div key={item.label}>
@@ -5047,12 +5178,12 @@ function Analytics() {
         </div>
 
         <div className="rounded-2xl border border-navy-100 bg-white p-6 shadow-sm">
-          <h3 className="font-extrabold text-navy-900">Scope Breakdown</h3>
-          {breakdownEntries.length === 0 ? <p className="py-8 text-center text-sm text-navy-400">No scope breakdowns available.</p> : breakdownEntries.map(([name, rows]) => (
+          <h3 className="font-extrabold text-navy-900">{t('Scope Breakdown')}</h3>
+          {breakdownEntries.length === 0 ? <p className="py-8 text-center text-sm text-navy-400">{t('No scope breakdowns available.')}</p> : breakdownEntries.map(([name, rows]) => (
             <div key={name} className="mt-5">
-              <p className="mb-3 text-xs font-bold uppercase tracking-wide text-navy-400">{name}</p>
-              {rows.length === 0 ? <p className="text-sm text-navy-400">No records.</p> : rows.map((row) => (
-                <div key={row.label} className="flex justify-between border-b border-navy-50 py-2 text-sm"><span className="font-semibold text-navy-700">{row.label}</span><span className="text-navy-500">{Object.entries(row).filter(([key]) => key !== 'label').map(([key, value]) => `${key}: ${value}`).join(' | ')}</span></div>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wide text-navy-400">{t(name)}</p>
+              {rows.length === 0 ? <p className="text-sm text-navy-400">{t('No records.')}</p> : rows.map((row) => (
+                <div key={row.label} className="flex justify-between border-b border-navy-50 py-2 text-sm"><span className="font-semibold text-navy-700">{t(row.label)}</span><span className="text-navy-500">{Object.entries(row).filter(([key]) => key !== 'label').map(([key, value]) => `${key}: ${value}`).join(' | ')}</span></div>
               ))}
             </div>
           ))}
@@ -5064,11 +5195,18 @@ function Analytics() {
 
 
 function AdminSettings() {
+  const { t } = useLanguage();
+  const { updateBranding } = useBranding();
+  const logoInputRef = useRef(null);
   const [platformName, setPlatformName] = useState('JODO');
   const [platformDescription, setPlatformDescription] = useState('');
   const [adminEmail, setAdminEmail] = useState('admin@jodo.in');
   const [supportEmail, setSupportEmail] = useState('');
   const [supportContact, setSupportContact] = useState('');
+  const [logoUrl, setLogoUrl] = useState(null);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [logoMessage, setLogoMessage] = useState('');
+  const [logoError, setLogoError] = useState('');
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [userNotifications, setUserNotifications] = useState(true);
   const [newUserNotifications, setNewUserNotifications] = useState(true);
@@ -5103,6 +5241,7 @@ function AdminSettings() {
           setAdminEmail(settings.administrator_email || '');
           setSupportEmail(settings.support_email || '');
           setSupportContact(settings.support_contact || '');
+          setLogoUrl(settings.logo_url || null);
           setEmailNotifications(Boolean(settings.email_notifications));
           setUserNotifications(Boolean(settings.user_notifications));
           setNewUserNotifications(Boolean(settings.new_user_registration_notifications));
@@ -5137,6 +5276,13 @@ function AdminSettings() {
 
   const handleSave = async (event) => {
     event.preventDefault();
+
+        const contactDigits = supportContact.replace(/\D/g, '');
+
+    if (supportContact && !/^\d{10}$/.test(contactDigits)) {
+      setError('Please enter a valid 10-digit contact number.');
+      return;
+    }
     setError('');
     try {
       await updateSystemSettings({
@@ -5162,9 +5308,63 @@ function AdminSettings() {
         login_attempt_limit: Number(loginAttemptLimit),
         content_approver_role_slugs: approverRoles,
       });
+      const brandingDetail = { platform_name: platformName || 'JODO', logo_url: logoUrl };
+      updateBranding(brandingDetail);
+      window.dispatchEvent(new CustomEvent('jodo:branding-updated', { detail: brandingDetail }));
       setSaved(true);
     } catch (requestError) {
       setError(getApiErrorMessage(requestError));
+    }
+  };
+
+  const handleLogoFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setLogoError('');
+    setLogoMessage('');
+
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+    const allowedExt = /\.(png|jpe?g|webp)$/i.test(file.name || '');
+    if ((!allowedTypes.includes(file.type) && !allowedExt) || file.size > 5 * 1024 * 1024) {
+      setLogoError(t('Logo file must be PNG, JPG, JPEG, or WEBP under 5 MB.'));
+      if (logoInputRef.current) logoInputRef.current.value = '';
+      return;
+    }
+
+    setLogoUploading(true);
+    try {
+      const response = await uploadAdminLogo(file);
+      const nextUrl = response.data?.settings?.logo_url ?? response.data?.logo_url ?? null;
+      const nextPlatformName = response.data?.settings?.platform_name || platformName || 'JODO';
+      setLogoUrl(nextUrl);
+      const detail = { platform_name: nextPlatformName, logo_url: nextUrl };
+      updateBranding(detail);
+      window.dispatchEvent(new CustomEvent('jodo:branding-updated', { detail }));
+      setLogoMessage(t('Website logo updated successfully.'));
+    } catch (requestError) {
+      setLogoError(getApiErrorMessage(requestError));
+    } finally {
+      setLogoUploading(false);
+      if (logoInputRef.current) logoInputRef.current.value = '';
+    }
+  };
+
+  const handleResetLogo = async () => {
+    setLogoError('');
+    setLogoMessage('');
+    setLogoUploading(true);
+    try {
+      const response = await resetAdminLogo();
+      const nextPlatformName = response.data?.settings?.platform_name || platformName || 'JODO';
+      setLogoUrl(null);
+      const detail = { platform_name: nextPlatformName, logo_url: null };
+      updateBranding(detail);
+      window.dispatchEvent(new CustomEvent('jodo:branding-updated', { detail }));
+      setLogoMessage(t('Default website logo restored.'));
+    } catch (requestError) {
+      setLogoError(getApiErrorMessage(requestError));
+    } finally {
+      setLogoUploading(false);
     }
   };
 
@@ -5219,25 +5419,107 @@ function AdminSettings() {
               <input type="email" value={supportEmail} onChange={(event) => updateSetting(setSupportEmail, event.target.value)} className="input-field mt-2" placeholder="support@example.com" />
             </label>
             <label className="block text-sm font-semibold text-navy-700">
-              Support Contact
-              <input value={supportContact} onChange={(event) => updateSetting(setSupportContact, event.target.value)} className="input-field mt-2" placeholder="+91..." />
+              {t('Support Contact')}
+
+              <input
+  type="tel"
+  value={supportContact}
+  onChange={(event) => {
+    const value = event.target.value;
+    if (/^\d{0,10}$/.test(value)) {
+      updateSetting(setSupportContact, value);
+    }
+  }}
+  maxLength={10}
+  inputMode="numeric"
+  pattern="[0-9]{10}"
+  className="input-field mt-2"
+  placeholder="Enter 10-digit mobile number"
+/>
             </label>
+          </div>
+
+          <div className="mt-6 border-t border-navy-100 pt-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-navy-200 bg-navy-50 p-1.5">
+                  {logoUrl ? (
+                    <img
+                      src={resolveMediaUrl(logoUrl)}
+                      alt={platformName || 'JODO'}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-navy-900 text-lg font-black text-white">
+                      J<span className="text-saffron-400">O</span>
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-navy-900">{t('Website Logo')}</h4>
+                  <p className="mt-0.5 text-xs text-navy-500">
+                    {t('Upload or replace the JODO logo shown across the website, authentication pages, and admin console (PNG, JPG, or WEBP, max 5 MB).')}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-navy-700">
+                    {logoUrl ? t('Custom uploaded logo active') : t('Using built-in JODO brand logo')}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                  onChange={handleLogoFileChange}
+                  className="hidden"
+                  id="admin-website-logo-upload"
+                />
+                <label
+                  htmlFor="admin-website-logo-upload"
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-xl bg-navy-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-navy-800 ${
+                    logoUploading ? 'pointer-events-none opacity-60' : ''
+                  }`}
+                >
+                  {logoUploading ? t('Uploading Logo...') : t('Upload New Logo')}
+                </label>
+                {logoUrl && (
+                  <button
+                    type="button"
+                    disabled={logoUploading}
+                    onClick={handleResetLogo}
+                    className="rounded-xl border border-navy-200 bg-white px-3.5 py-2 text-xs font-bold text-navy-700 transition hover:bg-navy-50 disabled:opacity-60"
+                  >
+                    {t('Restore Default Logo')}
+                  </button>
+                )}
+              </div>
+            </div>
+            {logoMessage && (
+              <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                {logoMessage}
+              </p>
+            )}
+            {logoError && (
+              <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                {logoError}
+              </p>
+            )}
           </div>
         </div>
 
         <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-6 flex items-center gap-3">
             <div className="rounded-xl bg-amber-50 p-3 text-amber-600"><Bell size={21} /></div>
-            <div><h3 className="font-extrabold text-navy-900">Notification Settings</h3><p className="mt-1 text-xs text-navy-400">Choose which demo notifications are enabled</p></div>
+            <div><h3 className="font-extrabold text-navy-900">{t('Notification Settings')}</h3><p className="mt-1 text-xs text-navy-400">{t('Choose which demo notifications are enabled')}</p></div>
           </div>
           <div className="space-y-5">
             <label className="flex cursor-pointer items-center justify-between gap-4">
-              <span><span className="block text-sm font-bold text-navy-800">Email Notifications</span><span className="mt-1 block text-xs text-navy-400">Enable email notification preference</span></span>
+              <span><span className="block text-sm font-bold text-navy-800">{t('Email Notifications')}</span><span className="mt-1 block text-xs text-navy-400">{t('Enable email notification preference')}</span></span>
               <input type="checkbox" checked={emailNotifications} onChange={(event) => updateSetting(setEmailNotifications, event.target.checked)} className="h-5 w-5 accent-blue-600" />
             </label>
             <div className="border-t border-navy-100" />
             <label className="flex cursor-pointer items-center justify-between gap-4">
-              <span><span className="block text-sm font-bold text-navy-800">User Activity Notifications</span><span className="mt-1 block text-xs text-navy-400">Receive alerts for user activity</span></span>
+              <span><span className="block text-sm font-bold text-navy-800">{t('User Activity Notifications')}</span><span className="mt-1 block text-xs text-navy-400">{t('Receive alerts for user activity')}</span></span>
               <input type="checkbox" checked={userNotifications} onChange={(event) => updateSetting(setUserNotifications, event.target.checked)} className="h-5 w-5 accent-blue-600" />
             </label>
             {[
@@ -5248,7 +5530,7 @@ function AdminSettings() {
               ['Admin Activity', adminActivityNotifications, setAdminActivityNotifications],
             ].map(([label, checked, setter]) => (
               <label key={label} className="flex cursor-pointer items-center justify-between gap-4 border-t border-navy-100 pt-4">
-                <span className="block text-sm font-bold text-navy-800">{label}</span>
+                <span className="block text-sm font-bold text-navy-800">{t(label)}</span>
                 <input type="checkbox" checked={checked} onChange={(event) => updateSetting(setter, event.target.checked)} className="h-5 w-5 accent-blue-600" />
               </label>
             ))}
@@ -5258,42 +5540,42 @@ function AdminSettings() {
         <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-6 flex items-center gap-3">
             <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600"><ShieldCheck size={21} /></div>
-            <div><h3 className="font-extrabold text-navy-900">Security & Maintenance</h3><p className="mt-1 text-xs text-navy-400">Platform availability preference</p></div>
+            <div><h3 className="font-extrabold text-navy-900">{t('Security & Maintenance')}</h3><p className="mt-1 text-xs text-navy-400">{t('Platform availability preference')}</p></div>
           </div>
           <label className="flex cursor-pointer items-center justify-between gap-4">
-            <span><span className="block text-sm font-bold text-navy-800">Maintenance Mode</span><span className="mt-1 block text-xs text-navy-400">Restrict normal citizen APIs while preserving admin and authentication access</span></span>
+            <span><span className="block text-sm font-bold text-navy-800">{t('Maintenance Mode')}</span><span className="mt-1 block text-xs text-navy-400">{t('Restrict normal citizen APIs while preserving admin and authentication access')}</span></span>
             <input type="checkbox" checked={maintenanceMode} onChange={(event) => updateSetting(setMaintenanceMode, event.target.checked)} className="h-5 w-5 accent-blue-600" />
           </label>
           <div className="mt-5 grid gap-4 border-t border-navy-100 pt-5 md:grid-cols-3">
             <label className="flex items-center justify-between gap-3 text-sm font-bold text-navy-800">
-              Allow Citizen Registration
+              {t('Allow Citizen Registration')}
               <input type="checkbox" checked={allowCitizenRegistration} onChange={(event) => updateSetting(setAllowCitizenRegistration, event.target.checked)} className="h-5 w-5 accent-blue-600" />
             </label>
             <label className="flex items-center justify-between gap-3 text-sm font-bold text-navy-800">
-              Allow Community Creation
+              {t('Allow Community Creation')}
               <input type="checkbox" checked={allowCommunityCreation} onChange={(event) => updateSetting(setAllowCommunityCreation, event.target.checked)} className="h-5 w-5 accent-blue-600" />
             </label>
             <label className="flex items-center justify-between gap-3 text-sm font-bold text-navy-800">
-              Allow Event Creation
+              {t('Allow Event Creation')}
               <input type="checkbox" checked={allowEventCreation} onChange={(event) => updateSetting(setAllowEventCreation, event.target.checked)} className="h-5 w-5 accent-blue-600" />
             </label>
             <label className="flex items-center justify-between gap-3 text-sm font-bold text-navy-800">
-              Enable Paid Community Joining
+              {t('Enable Paid Community Joining')}
               <input type="checkbox" checked={paidCommunityJoiningEnabled} onChange={(event) => updateSetting(setPaidCommunityJoiningEnabled, event.target.checked)} className="h-5 w-5 accent-blue-600" />
             </label>
           </div>
           <div className="mt-5 grid gap-4 border-t border-navy-100 pt-5 md:grid-cols-3">
-            <label className="text-sm font-semibold text-navy-700">OTP Expiry (minutes)<input type="number" min="1" max="60" value={otpExpiry} onChange={(event) => updateSetting(setOtpExpiry, event.target.value)} className="input-field mt-2" /></label>
-            <label className="text-sm font-semibold text-navy-700">OTP Resend Limit<input type="number" min="1" max="20" value={otpResendLimit} onChange={(event) => updateSetting(setOtpResendLimit, event.target.value)} className="input-field mt-2" /></label>
-            <label className="text-sm font-semibold text-navy-700">Login Attempt Limit<input type="number" min="1" max="20" value={loginAttemptLimit} onChange={(event) => updateSetting(setLoginAttemptLimit, event.target.value)} className="input-field mt-2" /></label>
+            <label className="text-sm font-semibold text-navy-700">{t('OTP Expiry (minutes)')}<input type="number" min="1" max="60" value={otpExpiry} onChange={(event) => updateSetting(setOtpExpiry, event.target.value)} className="input-field mt-2" /></label>
+            <label className="text-sm font-semibold text-navy-700">{t('OTP Resend Limit')}<input type="number" min="1" max="20" value={otpResendLimit} onChange={(event) => updateSetting(setOtpResendLimit, event.target.value)} className="input-field mt-2" /></label>
+            <label className="text-sm font-semibold text-navy-700">{t('Login Attempt Limit')}<input type="number" min="1" max="20" value={loginAttemptLimit} onChange={(event) => updateSetting(setLoginAttemptLimit, event.target.value)} className="input-field mt-2" /></label>
           </div>
         </div>
 
         <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5">
-            <h3 className="font-extrabold text-navy-900">Content Approval Roles</h3>
+            <h3 className="font-extrabold text-navy-900">{t('Content Approval Roles')}</h3>
             <p className="mt-1 text-xs text-navy-400">
-              Selected roles can approve, reject, and publish citizen submissions. Reviewers retain their review access.
+              {t('Selected roles can approve, reject, and publish citizen submissions. Reviewers retain their review access.')}
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -5311,7 +5593,7 @@ function AdminSettings() {
                   }}
                   className="h-4 w-4 accent-blue-600"
                 />
-                {role.name}
+                {t(role.name)}
               </label>
             ))}
           </div>
@@ -5319,7 +5601,7 @@ function AdminSettings() {
 
         <div className="flex justify-end">
           <button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-navy-800">
-            <CheckCircle2 size={17} /> Save Settings
+            <CheckCircle2 size={17} /> {t('Save Settings')}
           </button>
         </div>
       </form>
@@ -5329,6 +5611,7 @@ function AdminSettings() {
 }
 
 function AdminAccountSettings() {
+  const { t } = useLanguage();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -5341,7 +5624,7 @@ function AdminAccountSettings() {
     setError('');
     setSaved(false);
     if (newPassword !== confirmation) {
-      setError('The new password confirmation does not match.');
+      setError(t('The new password confirmation does not match.'));
       return;
     }
 
@@ -5354,7 +5637,7 @@ function AdminAccountSettings() {
       setConfirmation('');
       if (response.data?.message) setError('');
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError));
+      setError(getApiErrorMessage(requestError, t));
     } finally {
       setSaving(false);
     }
@@ -5364,21 +5647,21 @@ function AdminAccountSettings() {
     <section className="mx-auto max-w-3xl">
       <div className="mb-7">
         <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-saffron-700">
-          <span>ACCOUNT</span>
+          <span>{t('ACCOUNT')}</span>
           <ChevronRight size={13} />
-          <span>SETTINGS</span>
+          <span>{t('SETTINGS')}</span>
         </div>
         <h2 className="text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
-          Account Settings
+          {t('Account Settings')}
         </h2>
         <p className="mt-2 text-sm text-navy-500">
-          Change your own administrator password. Platform settings remain separate.
+          {t('Change your own administrator password. Platform settings remain separate.')}
         </p>
       </div>
 
       {saved && (
         <p role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
-          Password changed successfully.
+          {t('Password changed successfully.')}
         </p>
       )}
       {error && (
@@ -5389,7 +5672,7 @@ function AdminAccountSettings() {
 
       <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:p-6">
         <label className="block text-sm font-semibold text-navy-700">
-          Current password
+          {t('Current password')}
           <input
             type="password"
             autoComplete="current-password"
@@ -5400,7 +5683,7 @@ function AdminAccountSettings() {
           />
         </label>
         <label className="block text-sm font-semibold text-navy-700">
-          New password
+          {t('New password')}
           <input
             type="password"
             autoComplete="new-password"
@@ -5412,7 +5695,7 @@ function AdminAccountSettings() {
           />
         </label>
         <label className="block text-sm font-semibold text-navy-700">
-          Confirm new password
+          {t('Confirm new password')}
           <input
             type="password"
             autoComplete="new-password"
@@ -5429,7 +5712,7 @@ function AdminAccountSettings() {
             disabled={saving}
             className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-navy-800 disabled:cursor-wait disabled:opacity-60"
           >
-            <KeyRound size={17} /> {saving ? 'Saving…' : 'Change Password'}
+            <KeyRound size={17} /> {saving ? t('Saving…') : t('Change Password')}
           </button>
         </div>
       </form>
@@ -5441,7 +5724,7 @@ const websitePageFields = {
   home: [
     ['hero_badge', 'Hero badge', 'text', 'Hero Section'],
     ['hero_title', 'Hero title', 'text', 'Hero Section'],
-    ['hero_hindi_description', 'Hindi hero description', 'textarea', 'Hero Section'],
+    ['hero_hindi_description', 'Hero supporting description', 'textarea', 'Hero Section'],
     ['hero_description', 'Hero description', 'textarea', 'Hero Section'],
     ['background_image', 'Hero background image path or URL', 'image', 'Hero Section'],
     ['primary_button_text', 'Primary button text', 'text', 'Hero Section'],
@@ -5515,7 +5798,7 @@ const websitePageFields = {
     ['join_title', 'Join section title', 'text', 'Join Movement CTA'],
     ['join_heading', 'Join section heading', 'text', 'Join Movement CTA'],
     ['join_description', 'Join section description', 'textarea', 'Join Movement CTA'],
-    ['join_hindi_description', 'Join section Hindi description', 'textarea', 'Join Movement CTA'],
+    ['join_hindi_description', 'Join section supporting description', 'textarea', 'Join Movement CTA'],
     ['join_primary_button_text', 'Join section primary button text', 'text', 'Join Movement CTA'],
     ['join_primary_button_link', 'Join section primary button link', 'text', 'Join Movement CTA'],
     ['join_secondary_button_text', 'Join section secondary button text', 'text', 'Join Movement CTA'],
@@ -5721,6 +6004,7 @@ const websiteColorChoices = {
 
 function AdminWebsiteManagement() {
   const navigate = useNavigate();
+  const { t, intlLocale } = useLanguage();
   const [page, setPage] = useState('home');
   const [content, setContent] = useState({});
   const [publishedSnapshot, setPublishedSnapshot] = useState({});
@@ -5735,6 +6019,7 @@ function AdminWebsiteManagement() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
+    if (page !== 'home' && page !== 'about') return undefined;
     let active = true;
     setLoading(true);
     setError('');
@@ -5772,7 +6057,7 @@ function AdminWebsiteManagement() {
   const uploadWebsiteImage = async (file) => {
     if (!file) return null;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError('Choose a JPG, PNG, or WEBP image up to 5 MB.');
+      setError(t('Choose a JPG, PNG, or WEBP image up to 5 MB.'));
       return null;
     }
 
@@ -5785,7 +6070,7 @@ function AdminWebsiteManagement() {
       if (requestError.response?.status === 401) {
         navigate('/admin/login', { replace: true });
       } else {
-        setError(getApiErrorMessage(requestError));
+        setError(getApiErrorMessage(requestError, t));
       }
       return null;
     } finally {
@@ -5797,7 +6082,7 @@ function AdminWebsiteManagement() {
     const imagePath = await uploadWebsiteImage(file);
     if (!imagePath) return;
     setContent((current) => ({ ...current, [key]: imagePath }));
-    setNotice('Image uploaded. Save the draft or publish to apply it to the public page.');
+    setNotice(t('Image uploaded. Save the draft or publish to apply it to the public page.'));
   };
 
   const getParsedCollection = (key) => {
@@ -5827,9 +6112,9 @@ function AdminWebsiteManagement() {
         items[index] = { ...items[index], image: imagePath };
       }
       updateCollectionItems(key, items);
-      setNotice('Image uploaded. Save the draft or publish to apply it to the public page.');
+      setNotice(t('Image uploaded. Save the draft or publish to apply it to the public page.'));
     } catch {
-      setError('Fix the collection JSON before uploading an image.');
+      setError(t('Fix the collection JSON before uploading an image.'));
     }
   };
 
@@ -5872,7 +6157,7 @@ function AdminWebsiteManagement() {
         .map(([key]) => [key, JSON.stringify(publishedSnapshot[key] || [], null, 2)])
     ));
     setError('');
-    setNotice('Loaded currently published content into the editor. Click Save Draft or Publish to persist.');
+    setNotice(t('Loaded currently published content into the editor. Click Save Draft or Publish to persist.'));
   };
 
   const getSubmissionContent = () => {
@@ -5884,7 +6169,7 @@ function AdminWebsiteManagement() {
         if (!Array.isArray(parsed)) throw new Error('must be a JSON list');
         nextContent[key] = parsed;
       } catch {
-        setError(`${label} must be a valid JSON list.`);
+        setError(t('{label} must be a valid JSON list.', { label: t(label) }));
         return null;
       }
     }
@@ -5910,13 +6195,13 @@ function AdminWebsiteManagement() {
           .map(([key]) => [key, JSON.stringify(savedContent[key] || [], null, 2)])
       ));
       setStatus('draft');
-      setNotice(response.data?.message || 'Draft saved. Public visitors continue seeing the last published version.');
+      setNotice(t(response.data?.message || 'Draft saved. Public visitors continue seeing the last published version.'));
       return true;
     } catch (requestError) {
       if (requestError.response?.status === 401) {
         navigate('/admin/login', { replace: true });
       } else {
-        setError(getApiErrorMessage(requestError));
+        setError(getApiErrorMessage(requestError, t));
       }
       return false;
     } finally {
@@ -5943,12 +6228,12 @@ function AdminWebsiteManagement() {
           .map(([key]) => [key, JSON.stringify(publishedContent[key] || [], null, 2)])
       ));
       setStatus(response.data?.page?.status || 'published');
-      setNotice(response.data?.message || 'Page published.');
+      setNotice(t(response.data?.message || 'Page published.'));
     } catch (requestError) {
       if (requestError.response?.status === 401) {
         navigate('/admin/login', { replace: true });
       } else {
-        setError(getApiErrorMessage(requestError));
+        setError(getApiErrorMessage(requestError, t));
       }
     } finally {
       setSaving(false);
@@ -5956,9 +6241,10 @@ function AdminWebsiteManagement() {
   };
 
   const sectionGroups = useMemo(() => {
+    const pageFieldDefs = websitePageFields[page] || [];
     const groups = [];
     const byName = new Map();
-    for (const fieldDef of websitePageFields[page]) {
+    for (const fieldDef of pageFieldDefs) {
       const sectionName = fieldDef[3] || 'General';
       if (!byName.has(sectionName)) {
         const entry = { sectionName, fields: [] };
@@ -5976,52 +6262,65 @@ function AdminWebsiteManagement() {
     <section>
       <div className="mb-7">
         <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-saffron-700">
-          <span>ADMINISTRATION</span>
+          <span>{t('ADMINISTRATION')}</span>
           <ChevronRight size={13} />
-          <span>WEBSITE MANAGEMENT</span>
+          <span>{t('WEBSITE MANAGEMENT')}</span>
         </div>
         <h2 className="text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
-          Home & About Content
+          {t('Website & Contact Management')}
         </h2>
         <p className="mt-2 text-sm text-navy-500">
-          Edit page copy, images, links, statistics, and sections without changing the public page layouts.
+          {t('Edit Home and About page content, configure official contact and social links, and manage visitor messages.')}
         </p>
       </div>
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        {['home', 'about'].map((slug) => (
+        {[
+          { slug: 'home', label: 'Home Page' },
+          { slug: 'about', label: 'About Page' },
+          { slug: 'contact-info', label: 'Contact & Social Info' },
+          { slug: 'contact-messages', label: 'Contact Messages' },
+        ].map(({ slug, label }) => (
           <button
             type="button"
             key={slug}
             onClick={() => setPage(slug)}
-            className={`rounded-xl px-4 py-2.5 text-sm font-bold capitalize ${
-              page === slug ? 'bg-navy-900 text-white' : 'border border-navy-200 bg-white text-navy-700'
+            className={`rounded-xl px-4 py-2.5 text-sm font-bold cursor-pointer ${
+              page === slug ? 'bg-navy-900 text-white' : 'border border-navy-200 bg-white text-navy-700 hover:bg-navy-50'
             }`}
           >
-            {slug} Page
+            {t(label)}
           </button>
         ))}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {publishedAt && (
-            <span className="text-xs text-navy-500">
-              Last published: {formatAdminDate(publishedAt, true)}
+        {(page === 'home' || page === 'about') && (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {publishedAt && (
+              <span className="text-xs text-navy-500">
+                {t('Last published:')} {formatAdminDate(publishedAt, true, intlLocale)}
+              </span>
+            )}
+            <span className={`rounded-full border px-3 py-1.5 text-xs font-bold capitalize ${
+              status === 'published'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-amber-200 bg-amber-50 text-amber-800'
+            }`}>
+              {status === 'published' ? t('Published') : t('Draft (Unpublished Changes)')}
             </span>
-          )}
-          <span className={`rounded-full border px-3 py-1.5 text-xs font-bold capitalize ${
-            status === 'published'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-              : 'border-amber-200 bg-amber-50 text-amber-800'
-          }`}>
-            {status === 'published' ? 'Published' : 'Draft (Unpublished Changes)'}
-          </span>
-        </div>
+          </div>
+        )}
       </div>
 
-      {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
-      {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {page === 'contact-info' ? (
+        <AdminContactInfoPanel />
+      ) : page === 'contact-messages' ? (
+        <AdminContactMessagesPanel />
+      ) : (
+        <>
+          {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+          {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       {loading ? (
-        <p role="status" className="rounded-2xl border border-navy-100 bg-white p-8 text-sm text-navy-500">Loading page content...</p>
+        <p role="status" className="rounded-2xl border border-navy-100 bg-white p-8 text-sm text-navy-500">{t('Loading page content...')}</p>
       ) : (
         <form
           onSubmit={(event) => {
@@ -6034,7 +6333,7 @@ function AdminWebsiteManagement() {
             {sectionGroups.map(({ sectionName, fields }) => (
               <div key={sectionName} className="space-y-4 rounded-2xl border border-navy-100 bg-white p-5 shadow-sm">
                 <h3 className="border-b border-navy-100 pb-3 text-base font-extrabold text-navy-900">
-                  {sectionName}
+                  {t(sectionName)}
                 </h3>
 
                 {fields.map(([key, label, kind]) => {
@@ -6046,7 +6345,7 @@ function AdminWebsiteManagement() {
                     return (
                       <div key={key} className="rounded-xl border border-navy-100 bg-warm-50/50 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-navy-800">{label}</span>
+                          <span className="text-sm font-bold text-navy-800">{t(label)}</span>
                           <div className="flex items-center gap-2">
                             {schema && (
                               <button
@@ -6054,7 +6353,7 @@ function AdminWebsiteManagement() {
                                 onClick={() => addCollectionItem(key)}
                                 className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-xs font-bold text-navy-800 hover:bg-navy-50"
                               >
-                                <Plus size={13} /> Add Item
+                                <Plus size={13} /> {t('Add Item')}
                               </button>
                             )}
                             <button
@@ -6062,7 +6361,7 @@ function AdminWebsiteManagement() {
                               onClick={() => setRawJsonKeys((current) => ({ ...current, [key]: !current[key] }))}
                               className="rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-xs font-semibold text-navy-600 hover:bg-navy-50"
                             >
-                              {showRaw ? 'Structured View' : 'Raw JSON'}
+                              {showRaw ? t('Structured View') : t('Raw JSON')}
                             </button>
                           </div>
                         </div>
@@ -6077,26 +6376,26 @@ function AdminWebsiteManagement() {
                               spellCheck="false"
                             />
                             <span className="mt-1 block text-xs text-navy-500">
-                              Edit items as a valid JSON list. Switch back to Structured View after fixing syntax.
+                              {t('Edit items as a valid JSON list. Switch back to Structured View after fixing syntax.')}
                             </span>
                           </div>
                         ) : (
                           <div className="mt-3 space-y-3">
                             {collectionItems.length === 0 && (
-                              <p className="text-xs text-navy-500">No items added yet. Click Add Item to create one.</p>
+                              <p className="text-xs text-navy-500">{t('No items added yet. Click Add Item to create one.')}</p>
                             )}
                             {collectionItems.map((item, index) => (
                               <div key={`${key}-${index}`} className="rounded-xl border border-navy-100 bg-white p-3.5">
                                 <div className="mb-2 flex items-center justify-between gap-2">
                                   <span className="text-xs font-bold uppercase tracking-wide text-navy-400">
-                                    Item {index + 1}
+                                    {t('Item {number}', { number: index + 1 })}
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => removeCollectionItem(key, index)}
                                     className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-0.5 text-xs font-semibold text-red-700 hover:bg-red-50"
                                   >
-                                    <X size={12} /> Remove
+                                    <X size={12} /> {t('Remove')}
                                   </button>
                                 </div>
 
@@ -6137,7 +6436,7 @@ function AdminWebsiteManagement() {
                                           key={fieldName}
                                           className={`block text-xs font-semibold text-navy-700 ${fullSpan ? 'sm:col-span-2' : ''}`}
                                         >
-                                          {fieldLabel}
+                                          {t(fieldLabel)}
                                           {fieldKind === 'textarea' ? (
                                             <textarea
                                               rows={2}
@@ -6213,7 +6512,7 @@ function AdminWebsiteManagement() {
 
                   return (
                     <label key={key} className="block text-sm font-semibold text-navy-700">
-                      {label}
+                      {t(label)}
                       {isLong ? (
                         <textarea
                           rows={key.includes('description') ? 4 : 3}
@@ -6237,7 +6536,7 @@ function AdminWebsiteManagement() {
                               className="h-28 w-48 rounded-xl border border-navy-100 object-cover"
                             />
                           )}
-                          <span className="block">Or upload a JPG, PNG, or WEBP image (maximum 5 MB).</span>
+                          <span className="block">{t('Or upload a JPG, PNG, or WEBP image (maximum 5 MB).')}</span>
                           <input
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
@@ -6266,16 +6565,16 @@ function AdminWebsiteManagement() {
                     disabled={saving}
                     className="rounded-xl border border-navy-200 px-4 py-2.5 text-xs font-bold text-navy-700 hover:bg-navy-50 disabled:opacity-60"
                   >
-                    Load Live Published Version
+                    {t('Load Live Published Version')}
                   </button>
                 )}
               </div>
               <div className="flex flex-wrap gap-3">
                 <button type="submit" disabled={saving || uploadingImage} className="rounded-xl border border-navy-200 px-5 py-3 text-sm font-bold text-navy-800 disabled:opacity-60">
-                  {saving ? 'Saving…' : 'Save Draft'}
+                  {saving ? t('Saving…') : t('Save Draft')}
                 </button>
                 <button type="button" onClick={() => void publish()} disabled={saving || uploadingImage} className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white disabled:opacity-60">
-                  <CheckCircle2 size={17} /> {saving ? 'Saving…' : 'Publish'}
+                  <CheckCircle2 size={17} /> {saving ? t('Saving…') : t('Publish')}
                 </button>
               </div>
             </div>
@@ -6283,8 +6582,8 @@ function AdminWebsiteManagement() {
 
           <aside className="sticky top-24 h-fit rounded-2xl border border-navy-100 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-bold text-navy-900">Draft Preview</h3>
-              <span className="text-xs font-semibold uppercase tracking-wide text-navy-400">{page}</span>
+              <h3 className="font-bold text-navy-900">{t('Draft Preview')}</h3>
+              <span className="text-xs font-semibold uppercase tracking-wide text-navy-400">{t(page === 'home' ? 'Home' : 'About')}</span>
             </div>
             {previewHeroImage && (
               <img
@@ -6299,10 +6598,10 @@ function AdminWebsiteManagement() {
               </span>
             )}
             <p className="mt-2 text-lg font-extrabold text-navy-900">
-              {content.hero_title || content.overview_title || 'Page heading'}
+              {content.hero_title || content.overview_title || t('Page heading')}
             </p>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-navy-600">
-              {content.hero_description || content.hero_hindi_description || content.overview_description || 'Page copy preview'}
+              {content.hero_description || content.hero_hindi_description || content.overview_description || t('Page copy preview')}
             </p>
             {(content.primary_button_text || content.hero_primary_button_text) && (
               <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
@@ -6326,8 +6625,8 @@ function AdminWebsiteManagement() {
 
             {page === 'about' && (content.vision || content.mission) && (
               <div className="mt-4 space-y-2 border-t border-navy-100 pt-3 text-xs text-navy-600">
-                {content.vision && <p><strong>Vision:</strong> {content.vision}</p>}
-                {content.mission && <p><strong>Mission:</strong> {content.mission}</p>}
+                {content.vision && <p><strong>{t('Our Vision')}:</strong> {content.vision}</p>}
+                {content.mission && <p><strong>{t('Our Mission')}:</strong> {content.mission}</p>}
               </div>
             )}
 
@@ -6363,10 +6662,12 @@ function AdminWebsiteManagement() {
               </div>
             )}
             <p className="mt-4 border-t border-navy-100 pt-3 text-xs text-navy-400">
-              Preview reflects your current draft. Public visitors only see content after you click Publish.
+              {t('Preview reflects your current draft. Public visitors only see content after you click Publish.')}
             </p>
           </aside>
         </form>
+      )}
+        </>
       )}
     </section>
   );

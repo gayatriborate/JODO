@@ -57,6 +57,8 @@ final class AuditActivityFormatter
         'PATCH api/admin/community-payments/{payment}/reject' => 'Rejected community payment',
 
         'PUT api/admin/settings' => 'Updated platform settings',
+        'POST api/admin/settings/logo' => 'Updated website logo',
+        'DELETE api/admin/settings/logo' => 'Restored default website logo',
         'PUT api/admin/website-pages/{slug}' => 'Saved website page draft',
         'POST api/admin/website-pages/{slug}/publish' => 'Published website page',
         'POST api/admin/website-pages/{slug}/images' => 'Uploaded website page image',

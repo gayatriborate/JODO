@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal } from './index';
 import { createAdminReport } from '../../services/auth';
+import { useLanguage } from '../../context/LanguageContext';
 
 const initialForm = {
   title: '',
@@ -13,6 +14,7 @@ const initialForm = {
 };
 
 export default function AdminReportForm({ isOpen, onClose, onSaved }) {
+  const { t } = useLanguage();
   const [form, setForm] = useState(initialForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -54,7 +56,7 @@ export default function AdminReportForm({ isOpen, onClose, onSaved }) {
       setError(
         firstError ||
         err.response?.data?.message ||
-        'Unable to create report. Please try again.'
+        t('Unable to create report. Please try again.')
       );
     } finally {
       setSaving(false);
@@ -65,7 +67,7 @@ export default function AdminReportForm({ isOpen, onClose, onSaved }) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Create New Report"
+      title={t('Create New Report')}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
 
@@ -74,71 +76,71 @@ export default function AdminReportForm({ isOpen, onClose, onSaved }) {
             role="alert"
             className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
           >
-            {error}
+            {t(error)}
           </div>
         )}
 
         <label className="block text-sm font-semibold text-navy-700">
-          Report Title *
+          {t('Report Title *')}
           <input
             required
             maxLength={255}
             value={form.title}
             onChange={(e) => change('title', e.target.value)}
-            placeholder="Enter report title"
+            placeholder={t('Enter report title')}
             className="input-field mt-2"
           />
         </label>
 
         <label className="block text-sm font-semibold text-navy-700">
-          Description
+          {t('Description')}
           <textarea
             rows={3}
             value={form.description}
             onChange={(e) => change('description', e.target.value)}
-            placeholder="Brief report description"
+            placeholder={t('Brief report description')}
             className="input-field mt-2 resize-y"
           />
         </label>
 
         <label className="block text-sm font-semibold text-navy-700">
-          Report Scope *
+          {t('Report Scope *')}
           <select
             required
             value={form.scope}
             onChange={(e) => change('scope', e.target.value)}
             className="input-field mt-2"
           >
-            <option value="national">National</option>
-            <option value="state">State</option>
-            <option value="district">District</option>
+            <option value="national">{t('National')}</option>
+            <option value="state">{t('State')}</option>
+            <option value="district">{t('District')}</option>
           </select>
         </label>
 
         <label className="block text-sm font-semibold text-navy-700">
-          Methodology
+          {t('Methodology')}
           <textarea
             rows={4}
             value={form.methodology}
             onChange={(e) => change('methodology', e.target.value)}
-            placeholder="Explain how this report was prepared"
+            placeholder={t('Explain how this report was prepared')}
             className="input-field mt-2 resize-y"
           />
         </label>
 
         <label className="block text-sm font-semibold text-navy-700">
-          Data Sources
+          {t('Data Sources')}
           <textarea
             rows={3}
             value={form.data_sources}
             onChange={(e) => change('data_sources', e.target.value)}
-            placeholder="Mention sources used for this report"
+            placeholder={t('Mention sources used for this report')}
             className="input-field mt-2 resize-y"
           />
         </label>
 
         <label className="block text-sm font-semibold text-navy-700">
-          Upload Report PDF
+          {t('Upload Report PDF')}
           <input
             type="file"
             accept=".pdf,application/pdf"
@@ -146,14 +148,14 @@ export default function AdminReportForm({ isOpen, onClose, onSaved }) {
               const file = e.target.files?.[0] || null;
 
               if (file && file.type !== 'application/pdf') {
-                setError('Only PDF files are allowed.');
+                setError(t('Only PDF files are allowed.'));
                 e.target.value = '';
                 change('file', null);
                 return;
               }
 
               if (file && file.size > 10 * 1024 * 1024) {
-                setError('PDF size must be 10 MB or less.');
+                setError(t('PDF size must be 10 MB or less.'));
                 e.target.value = '';
                 change('file', null);
                 return;
@@ -165,19 +167,19 @@ export default function AdminReportForm({ isOpen, onClose, onSaved }) {
             className="input-field mt-2"
           />
           <span className="mt-1 block text-xs font-normal text-navy-400">
-            PDF only. Maximum size: 10 MB.
+            {t('PDF only. Maximum size: 10 MB.')}
           </span>
         </label>
 
         <label className="block text-sm font-semibold text-navy-700">
-          Initial Status *
+          {t('Initial Status *')}
           <select
             value={form.status}
             onChange={(e) => change('status', e.target.value)}
             className="input-field mt-2"
           >
-            <option value="draft">Save as Draft</option>
-            <option value="published">Publish</option>
+            <option value="draft">{t('Save as Draft')}</option>
+            <option value="published">{t('Publish')}</option>
           </select>
         </label>
 
@@ -188,7 +190,7 @@ export default function AdminReportForm({ isOpen, onClose, onSaved }) {
             disabled={saving}
             className="flex-1 rounded-xl border border-navy-200 px-4 py-3 text-sm font-bold text-navy-700 hover:bg-navy-50"
           >
-            Cancel
+            {t('Cancel')}
           </button>
 
           <button
@@ -196,7 +198,7 @@ export default function AdminReportForm({ isOpen, onClose, onSaved }) {
             disabled={saving}
             className="flex-1 rounded-xl bg-navy-900 px-4 py-3 text-sm font-bold text-white hover:bg-navy-800 disabled:opacity-50"
           >
-            {saving ? 'Saving...' : form.status === 'published' ? 'Create & Publish' : 'Save as Draft'}
+            {saving ? t('Saving...') : form.status === 'published' ? t('Create & Publish') : t('Save as Draft')}
           </button>
         </div>
       </form>

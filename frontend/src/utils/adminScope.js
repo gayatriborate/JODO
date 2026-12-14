@@ -64,3 +64,16 @@ export function formatAdminScope(record) {
 
   return { assigned: false, label: 'Scope not assigned' };
 }
+
+export function translateScopeLabel(label, t) {
+  if (!label || typeof t !== 'function') return label;
+
+  for (const prefix of ['State Scope: ', 'District Scope: ', 'Community Scope: ']) {
+    if (label.startsWith(prefix)) {
+      const rest = label.slice(prefix.length).replace(/, India$/, `, ${t('India')}`);
+      return `${t(prefix)}${rest}`;
+    }
+  }
+
+  return t(label);
+}

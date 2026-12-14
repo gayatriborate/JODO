@@ -115,8 +115,12 @@ class AdminEventController extends Controller
             return response()->json(['message' => 'This event is outside your assigned scope.'], 403);
         }
 
-        $event->load(['community:id,name', 'creator:id,name,email'])
-            ->loadCount('registrations');
+        $event->load([
+            'community:id,name',
+            'creator:id,name,email',
+            'reviewer:id,name',
+            'registrations.user:id,name,email,mobile',
+        ])->loadCount('registrations');
 
         return response()->json([
             'event' => $this->eventPayload($event, true),
@@ -277,6 +281,15 @@ class AdminEventController extends Controller
             'status' => ['required', Rule::in(self::STATUSES)],
         ]);
 
+        if (
+            $data['status'] === 'published'
+            && in_array($event->approval_status, ['pending', 'changes_requested', 'rejected'], true)
+        ) {
+            return response()->json([
+                'message' => 'Citizen-submitted event proposals must be approved through the event approval queue before publishing.',
+            ], 403);
+        }
+
         $changed = $event->status !== $data['status'];
         if ($changed) {
             $event->status = $data['status'];
@@ -329,6 +342,10 @@ class AdminEventController extends Controller
             'starts_at' => $event->starts_at?->toISOString(),
             'ends_at' => $event->ends_at?->toISOString(),
             'status' => $event->status,
+            'approval_status' => $event->approval_status ?? 'not_required',
+            'approval_feedback' => $event->approval_feedback,
+            'submitted_at' => $event->submitted_at?->toISOString(),
+            'reviewed_at' => $event->reviewed_at?->toISOString(),
             'community_id' => $event->community_id,
             'community' => $event->community ? [
                 'id' => $event->community->id,
@@ -346,6 +363,24 @@ class AdminEventController extends Controller
 
         if ($includeDescription) {
             $payload['description'] = $event->description;
+            $payload['reviewer'] = $event->reviewer ? [
+                'id' => $event->reviewer->id,
+                'name' => $event->reviewer->name,
+            ] : null;
+            $payload['registrations'] = $event->registrations
+                ->map(function ($registration): array {
+                    return [
+                        'id' => $registration->id,
+                        'full_name' => $registration->full_name ?: $registration->user?->name,
+                        'email' => $registration->email ?: $registration->user?->email,
+                        'mobile' => $registration->mobile ?: $registration->user?->mobile,
+                        'city' => $registration->city,
+                        'notes' => $registration->notes,
+                        'registered_at' => $registration->registered_at?->toISOString(),
+                    ];
+                })
+                ->values()
+                ->all();
         }
 
         return $payload;

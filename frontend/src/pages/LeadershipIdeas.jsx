@@ -20,17 +20,18 @@ import {
 
 import { getArticles, getMyIdeas, resolveMediaUrl, submitIdea } from '../services/userFeatures';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
-const formatDate = (value, month = 'short') => {
-  if (!value) return 'Date not available';
+const formatDate = (value, month = 'short', intlLocale = 'en-IN', fallbackText = 'Date not available') => {
+  if (!value) return fallbackText;
 
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
-    return 'Date not available';
+    return fallbackText;
   }
 
-  return date.toLocaleDateString('en-IN', {
+  return date.toLocaleDateString(intlLocale, {
     year: 'numeric',
     month,
     day: 'numeric',
@@ -39,6 +40,7 @@ const formatDate = (value, month = 'short') => {
 
 export default function LeadershipIdeas() {
   const { user } = useAuth();
+  const { t, intlLocale } = useLanguage();
   const [query, setQuery] = useState('');
   const [selectedEntry, setSelectedEntry] = useState(null);
 
@@ -169,7 +171,7 @@ export default function LeadershipIdeas() {
 
     try {
       const response = await submitIdea(formData);
-      setSubmissionMessage(response.data?.message || 'Your idea was submitted for review.');
+      setSubmissionMessage(response.data?.message || t('Your idea was submitted for review.'));
       setIdeaForm({
         title: '',
         category: '',
@@ -186,7 +188,7 @@ export default function LeadershipIdeas() {
       setSubmissionError(
         requestError.response?.data?.message ||
         Object.values(requestError.response?.data?.errors || {})[0]?.[0] ||
-        'Your idea could not be submitted. Please try again.'
+        t('Your idea could not be submitted. Please try again.')
       );
     } finally {
       setSubmissionSaving(false);
@@ -226,28 +228,26 @@ export default function LeadershipIdeas() {
               <Sparkles className="w-4 h-4 text-saffron-400" />
 
               <span className="text-xs sm:text-sm text-saffron-300 font-bold uppercase tracking-[0.2em]">
-                Leadership · Knowledge · Ideas
+                {t('Leadership · Knowledge · Ideas')}
               </span>
             </div>
 
             {/* Heading */}
             <h1 className="text-4xl sm:text-5xl lg:text-7xl font-extrabold text-white tracking-tight leading-[1.08]">
-              Public Leadership
+              {t('Public Leadership')}
 
               <span className="block text-saffron-400 mt-2">
-                & Ideas
+                {t('& Ideas')}
               </span>
             </h1>
 
-            {/* Hindi */}
             <h2 className="text-xl sm:text-2xl lg:text-3xl text-white/80 font-medium mt-4">
-              सार्वजनिक नेतृत्व और विचार
+              {t('Public Leadership and Ideas')}
             </h2>
 
             {/* Description */}
             <p className="max-w-2xl mt-6 text-base sm:text-lg lg:text-xl text-white/65 leading-relaxed">
-              Explore public profiles, perspectives, knowledge and ideas
-              that inspire conversations and shape the future of our society.
+              {t('Explore public profiles, perspectives, knowledge and ideas that inspire conversations and shape the future of our society.')}
             </p>
 
             {/* CTA */}
@@ -258,7 +258,7 @@ export default function LeadershipIdeas() {
                 onClick={scrollToIdeas}
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white font-bold shadow-lg shadow-saffron-900/20 transition-all hover:-translate-y-0.5"
               >
-                Explore Ideas
+                {t('Explore Ideas')}
                 <ArrowRight className="w-5 h-5" />
               </button>
 
@@ -268,7 +268,7 @@ export default function LeadershipIdeas() {
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 backdrop-blur-md text-white font-semibold transition-all"
               >
                 <BookOpen className="w-5 h-5" />
-                Discover Knowledge
+                {t('Discover Knowledge')}
               </button>
 
             </div>
@@ -285,7 +285,7 @@ export default function LeadershipIdeas() {
               </p>
 
               <p className="text-white/50 text-xs sm:text-sm mt-1">
-                Total Entries
+                {t('Total Entries')}
               </p>
             </div>
 
@@ -297,7 +297,7 @@ export default function LeadershipIdeas() {
               </p>
 
               <p className="text-white/50 text-xs sm:text-sm mt-1">
-                Articles on This Page
+                {t('Articles on This Page')}
               </p>
             </div>
 
@@ -309,7 +309,7 @@ export default function LeadershipIdeas() {
               </p>
 
               <p className="text-white/50 text-xs sm:text-sm mt-1">
-                Published Articles
+                {t('Published Articles')}
               </p>
             </div>
 
@@ -328,8 +328,7 @@ export default function LeadershipIdeas() {
           <Lightbulb className="w-5 h-5 text-saffron-600 flex-shrink-0 mt-0.5" />
 
           <p className="text-sm text-navy-700 leading-relaxed">
-            This section displays published articles available in the JODO content library.
-            Separate public profile and speech records are not supported by the current database.
+            {t('This section displays published articles available in the JODO content library. Separate public profile and speech records are not supported by the current database.')}
           </p>
 
         </div>
@@ -337,49 +336,49 @@ export default function LeadershipIdeas() {
         <section className="container-custom px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="idea-submission-title">
           <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6">
             <div>
-              <h2 id="idea-submission-title" className="text-lg font-extrabold text-navy-900">Share a leadership profile or idea</h2>
-              <p className="mt-1 text-sm text-navy-500">Submissions are private until reviewed and published.</p>
+              <h2 id="idea-submission-title" className="text-lg font-extrabold text-navy-900">{t('Share a leadership profile or idea')}</h2>
+              <p className="mt-1 text-sm text-navy-500">{t('Submissions are private until reviewed and published.')}</p>
               {submissionMessage && <p role="status" className="mt-2 text-sm font-semibold text-emerald-700">{submissionMessage}</p>}
               {submissionError && <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{submissionError}</p>}
               {myIdeasError && <p role="alert" className="mt-2 text-sm text-red-700">{myIdeasError}</p>}
             </div>
             {user ? (
               <button type="button" onClick={() => setSubmissionOpen((open) => !open)} className="mt-4 shrink-0 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white sm:mt-0">
-                {submissionOpen ? 'Close form' : 'Submit an idea'}
+                {submissionOpen ? t('Close form') : t('Submit an idea')}
               </button>
             ) : (
               <Link to="/login" className="mt-4 inline-flex shrink-0 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white sm:mt-0">
-                Sign in to submit
+                {t('Sign in to submit')}
               </Link>
             )}
           </div>
 
           {submissionOpen && user && (
             <form onSubmit={submitNewIdea} className="mt-4 grid gap-4 rounded-2xl border border-navy-100 bg-white p-5 shadow-sm md:grid-cols-2">
-              <label className="text-sm font-semibold text-navy-700">Title
+              <label className="text-sm font-semibold text-navy-700">{t('Title')}
                 <input required maxLength={255} value={ideaForm.title} onChange={(event) => setIdeaForm((current) => ({ ...current, title: event.target.value }))} className="input-field mt-2" />
               </label>
-              <label className="text-sm font-semibold text-navy-700">Category
+              <label className="text-sm font-semibold text-navy-700">{t('Category')}
                 <input required maxLength={100} value={ideaForm.category} onChange={(event) => setIdeaForm((current) => ({ ...current, category: event.target.value }))} className="input-field mt-2" />
               </label>
-              <label className="text-sm font-semibold text-navy-700">Person / public figure (optional)
+              <label className="text-sm font-semibold text-navy-700">{t('Person / public figure (optional)')}
                 <input value={ideaForm.person_name} onChange={(event) => setIdeaForm((current) => ({ ...current, person_name: event.target.value }))} className="input-field mt-2" />
               </label>
-              <label className="text-sm font-semibold text-navy-700">Short summary (optional)
+              <label className="text-sm font-semibold text-navy-700">{t('Short summary (optional)')}
                 <textarea rows={2} maxLength={5000} value={ideaForm.excerpt} onChange={(event) => setIdeaForm((current) => ({ ...current, excerpt: event.target.value }))} className="input-field mt-2" />
               </label>
-              <label className="text-sm font-semibold text-navy-700 md:col-span-2">Idea or profile details
+              <label className="text-sm font-semibold text-navy-700 md:col-span-2">{t('Idea or profile details')}
                 <textarea required rows={6} maxLength={100000} value={ideaForm.body} onChange={(event) => setIdeaForm((current) => ({ ...current, body: event.target.value }))} className="input-field mt-2" />
               </label>
-              <label className="text-sm font-semibold text-navy-700 md:col-span-2">Sources and references (one URL per line)
+              <label className="text-sm font-semibold text-navy-700 md:col-span-2">{t('Sources and references (one URL per line)')}
                 <textarea rows={3} value={ideaForm.source_links} onChange={(event) => setIdeaForm((current) => ({ ...current, source_links: event.target.value }))} className="input-field mt-2" />
               </label>
-              <label className="text-sm font-semibold text-navy-700 md:col-span-2">Image (optional, JPG/PNG/WEBP, up to 5 MB)
+              <label className="text-sm font-semibold text-navy-700 md:col-span-2">{t('Image (optional, JPG/PNG/WEBP, up to 5 MB)')}
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setIdeaForm((current) => ({ ...current, image: event.target.files?.[0] || null }))} className="input-field mt-2" />
               </label>
               <div className="flex items-center justify-end md:col-span-2">
                 <button type="submit" disabled={submissionSaving} className="rounded-xl bg-saffron-600 px-5 py-3 text-sm font-bold text-white disabled:opacity-60">
-                  {submissionSaving ? 'Submitting…' : 'Send for review'}
+                  {submissionSaving ? t('Submitting…') : t('Send for review')}
                 </button>
               </div>
             </form>
@@ -387,12 +386,12 @@ export default function LeadershipIdeas() {
 
           {user && myIdeas.length > 0 && (
             <div className="mt-4 rounded-2xl border border-navy-100 bg-white p-5">
-              <h3 className="font-bold text-navy-900">Your submissions</h3>
+              <h3 className="font-bold text-navy-900">{t('Your submissions')}</h3>
               <ul className="mt-3 space-y-2">
                 {myIdeas.map((idea) => (
                   <li key={idea.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-navy-100 pt-3 text-sm">
                     <span className="font-semibold text-navy-800">{idea.title}</span>
-                    <span className="rounded-full bg-navy-50 px-3 py-1 text-xs font-bold capitalize text-navy-700">{idea.status.replaceAll('_', ' ')}</span>
+                    <span className="rounded-full bg-navy-50 px-3 py-1 text-xs font-bold capitalize text-navy-700">{t(idea.status.replaceAll('_', ' '))}</span>
                   </li>
                 ))}
               </ul>
@@ -413,15 +412,15 @@ export default function LeadershipIdeas() {
 
             <div className="flex items-center gap-2 text-saffron-600 font-bold text-xs uppercase tracking-[0.2em] mb-3">
               <span className="w-8 h-0.5 bg-saffron-500" />
-              Knowledge & Perspectives
+              {t('Knowledge & Perspectives')}
             </div>
 
             <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-950">
-              Explore Leadership & Ideas
+              {t('Explore Leadership & Ideas')}
             </h2>
 
             <p className="text-navy-500 mt-3 max-w-2xl leading-relaxed">
-              Explore published articles and ideas from the JODO content library.
+              {t('Explore published articles and ideas from the JODO content library.')}
             </p>
 
           </div>
@@ -435,7 +434,7 @@ export default function LeadershipIdeas() {
               <label className="relative block">
 
                 <span className="sr-only">
-                  Search leadership and ideas
+                  {t('Search leadership and ideas')}
                 </span>
 
                 <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
@@ -447,7 +446,7 @@ export default function LeadershipIdeas() {
                     setQuery(event.target.value);
                     setPage(1);
                   }}
-                  placeholder="Search published articles..."
+                  placeholder={t('Search published articles...')}
                   className="input-field !pl-10"
                 />
 
@@ -460,7 +459,7 @@ export default function LeadershipIdeas() {
 
               <div className="flex items-center gap-2 text-sm text-navy-500">
                 <FileText className="w-4 h-4" />
-                Only published articles are listed
+                {t('Only published articles are listed')}
               </div>
 
               <ClearFilters
@@ -476,17 +475,11 @@ export default function LeadershipIdeas() {
 
             <div>
               <p className="text-sm text-navy-500">
-                Showing{' '}
-
-                <strong className="text-navy-800 text-base">
-                  {total}
-                </strong>
-
-                {' '}article{total !== 1 ? 's' : ''}
+                {t(total !== 1 ? 'Showing {count} articles' : 'Showing {count} article', { count: total })}
               </p>
 
               <p className="text-xs text-navy-400 mt-1">
-                Published articles
+                {t('Published articles')}
               </p>
             </div>
 
@@ -504,13 +497,13 @@ export default function LeadershipIdeas() {
 
           {loading ? (
             <p className="py-12 text-center text-navy-600">
-              Loading articles...
+              {t('Loading articles...')}
             </p>
           ) : entries.length === 0 ? (
             <EmptyState
               icon="🔎"
-              title="No entries found"
-              message="Try a different search term or check back later."
+              title={t('No entries found')}
+              message={t('Try a different search term or check back later.')}
             />
           ) : (
 
@@ -532,7 +525,7 @@ export default function LeadershipIdeas() {
 
                     {/* Publication Badge */}
                     <div className="flex items-center justify-between gap-3 mb-5">
-                      <span className="badge-saffron">{entry.category || 'Published Article'}</span>
+                      <span className="badge-saffron">{t(entry.category || 'Published Article')}</span>
                     </div>
 
                     {/* Icon */}
@@ -542,18 +535,18 @@ export default function LeadershipIdeas() {
 
                     {/* Title */}
                     <h2 className="text-lg sm:text-xl font-extrabold text-navy-900 leading-snug group-hover:text-saffron-600 transition-colors">
-                      {entry.title || 'Untitled Article'}
+                      {entry.title || t('Untitled Article')}
                     </h2>
 
                     {/* Author */}
                     <p className="mt-3 flex items-center gap-2 text-sm text-navy-500">
                       <UserRound className="h-4 w-4 flex-shrink-0" />
-                      {entry.person_name || entry.author?.name || 'Author not specified'}
+                      {entry.person_name || entry.author?.name || t('Author not specified')}
                     </p>
 
                     {/* Summary */}
                     <p className="mt-4 flex-1 text-sm leading-relaxed text-navy-600 line-clamp-4">
-                      {entry.excerpt || entry.body || 'No summary available.'}
+                      {entry.excerpt || entry.body || t('No summary available.')}
                     </p>
 
                     {/* Footer */}
@@ -563,7 +556,7 @@ export default function LeadershipIdeas() {
                       <span className="flex items-center gap-1.5 text-xs text-navy-400">
                         <Calendar className="h-3.5 w-3.5 flex-shrink-0" />
 
-                        {formatDate(entry.published_at)}
+                        {formatDate(entry.published_at, 'short', intlLocale, t('Date not available'))}
                       </span>
 
                       {/* Read More */}
@@ -572,7 +565,7 @@ export default function LeadershipIdeas() {
                         onClick={() => setSelectedEntry(entry)}
                         className="inline-flex items-center gap-1 text-sm font-bold text-saffron-600 hover:text-saffron-700 transition-colors"
                       >
-                        Read more
+                        {t('Read more')}
 
                         <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
                       </button>
@@ -589,7 +582,7 @@ export default function LeadershipIdeas() {
           {!loading && lastPage > 1 && (
             <nav
               className="mt-8 flex items-center justify-center gap-3"
-              aria-label="Article pages"
+              aria-label={t('Article pages')}
             >
 
               <button
@@ -598,11 +591,11 @@ export default function LeadershipIdeas() {
                 onClick={() => setPage((current) => current - 1)}
                 className="btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Previous
+                {t('Previous')}
               </button>
 
               <span className="text-sm text-navy-600">
-                Page {page} of {lastPage}
+                {t('Page {page} of {last}', { page, last: lastPage })}
               </span>
 
               <button
@@ -611,7 +604,7 @@ export default function LeadershipIdeas() {
                 onClick={() => setPage((current) => current + 1)}
                 className="btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Next
+                {t('Next')}
               </button>
 
             </nav>
@@ -633,38 +626,38 @@ export default function LeadershipIdeas() {
             {/* Publication Badge */}
             <div className="flex flex-wrap gap-2">
               <span className="badge-saffron">
-                Published Article
+                {t('Published Article')}
               </span>
             </div>
 
             {/* Author */}
             <p className="flex items-center gap-2 text-sm text-navy-500">
               <UserRound className="h-4 w-4" />
-              {selectedEntry.person_name || selectedEntry.author?.name || 'Author not specified'}
+              {selectedEntry.person_name || selectedEntry.author?.name || t('Author not specified')}
             </p>
 
             {/* Date */}
             <p className="flex items-center gap-2 text-sm text-navy-500">
               <Calendar className="h-4 w-4" />
-              {formatDate(selectedEntry.published_at, 'long')}
+              {formatDate(selectedEntry.published_at, 'long', intlLocale, t('Date not available'))}
             </p>
 
             {/* Article Content */}
             <div>
               <h3 className="font-bold text-navy-900 mb-2">
-                Overview
+                {t('Overview')}
               </h3>
 
               <p className="text-navy-700 leading-relaxed whitespace-pre-line">
                 {selectedEntry.body ||
                   selectedEntry.excerpt ||
-                  'No article text is available.'}
+                  t('No article text is available.')}
               </p>
             </div>
 
             {selectedEntry.source_links?.length > 0 && (
               <div>
-                <h3 className="font-bold text-navy-900 mb-2">Sources and references</h3>
+                <h3 className="font-bold text-navy-900 mb-2">{t('Sources and references')}</h3>
                 <ul className="space-y-2">
                   {selectedEntry.source_links.map((source) => (
                     <li key={source}>

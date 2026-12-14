@@ -71,11 +71,25 @@ export const getEvents = (params = {}) =>
 export const getEvent = (id) =>
   api.get(`/api/events/${id}`);
 
-export const registerForEvent = (id) =>
-  api.post(`/api/events/${id}/register`);
+export const registerForEvent = (id, data = {}) =>
+  api.post(`/api/events/${id}/register`, data);
 
 export const getMyEventRegistrations = () =>
   api.get('/api/my-event-registrations');
+
+export const getMyEventProposals = () =>
+  api.get('/api/my-event-proposals');
+
+export const submitEventProposal = (data) =>
+  api.post('/api/event-proposals', data);
+
+export const updateEventProposal = (id, data) => {
+  if (data instanceof FormData) {
+    data.append('_method', 'PATCH');
+    return api.post(`/api/event-proposals/${id}`, data);
+  }
+  return api.patch(`/api/event-proposals/${id}`, data);
+};
 
 
 
@@ -161,6 +175,10 @@ export const resolveMediaUrl = (path) => {
     return `${base}${trimmed}`;
   }
 
+  if (trimmed.startsWith('storage/')) {
+    return base ? `${base}/${trimmed}` : `/${trimmed}`;
+  }
+
   return trimmed;
 };
 
@@ -202,4 +220,21 @@ export const markNotificationRead = (id) =>
 
 export const markAllNotificationsRead = () =>
   api.patch('/api/notifications/read-all');
+
+// --------------------------------------------------
+// Site Branding API
+// --------------------------------------------------
+
+export const getSiteBranding = () =>
+  api.get('/api/site-branding');
+
+// --------------------------------------------------
+// Public Contact Info & Message APIs
+// --------------------------------------------------
+
+export const getPublicContactInfo = () =>
+  api.get('/api/contact-info');
+
+export const submitContactMessage = (data) =>
+  api.post('/api/contact-messages', data);
    

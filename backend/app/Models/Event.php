@@ -26,6 +26,11 @@ class Event extends Model
         'venue',
         'image',
         'cancelled_at',
+        'approval_status',
+        'approval_feedback',
+        'submitted_at',
+        'reviewed_at',
+        'reviewed_by_admin_id',
     ];
 
     protected function casts(): array
@@ -34,12 +39,24 @@ class Event extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'reviewed_at' => 'datetime',
         ];
     }
 
     public function community(): BelongsTo
     {
         return $this->belongsTo(Community::class)->withTrashed();
+    }
+
+    public function state(): BelongsTo
+    {
+        return $this->belongsTo(State::class);
+    }
+
+    public function district(): BelongsTo
+    {
+        return $this->belongsTo(District::class);
     }
 
     public function creator(): BelongsTo
@@ -55,5 +72,10 @@ class Event extends Model
     public function registrations(): HasMany
     {
         return $this->hasMany(EventRegistration::class);
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'reviewed_by_admin_id');
     }
 }

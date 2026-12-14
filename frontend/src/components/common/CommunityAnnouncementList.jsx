@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FileText, Loader2, Megaphone, Pin } from 'lucide-react';
 import { getCommunityAnnouncements, resolveMediaUrl } from '../../services/userFeatures';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function CommunityAnnouncementList({ communityId }) {
+  const { t, intlLocale } = useLanguage();
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -18,7 +20,7 @@ export default function CommunityAnnouncementList({ communityId }) {
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
-        'Unable to load announcements.'
+        t('Unable to load announcements.')
       );
     } finally {
       setLoading(false);
@@ -33,7 +35,7 @@ export default function CommunityAnnouncementList({ communityId }) {
     return (
       <div role="status" className="flex items-center justify-center py-12 text-slate-500">
         <Loader2 className="h-6 w-6 animate-spin" />
-        <span className="ml-2">Loading announcements...</span>
+        <span className="ml-2">{t('Loading announcements...')}</span>
       </div>
     );
   }
@@ -42,13 +44,13 @@ export default function CommunityAnnouncementList({ communityId }) {
     <section>
       <div className="mb-6">
         <span className="text-orange-600 text-xs font-bold uppercase tracking-widest">
-          Community Updates
+          {t('Community Updates')}
         </span>
         <h2 className="mt-2 text-2xl font-extrabold text-[#10243d] sm:text-3xl">
-          Announcements
+          {t('Announcements')}
         </h2>
         <p className="mt-2 text-slate-500">
-          Important updates and news from the community.
+          {t('Important updates and news from the community.')}
         </p>
       </div>
 
@@ -62,10 +64,10 @@ export default function CommunityAnnouncementList({ communityId }) {
         <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center">
           <Megaphone className="mx-auto mb-4 h-12 w-12 text-orange-500" />
           <h3 className="text-lg font-bold text-[#10243d]">
-            No announcements available
+            {t('No announcements available')}
           </h3>
           <p className="mt-2 text-slate-500">
-            There are no published announcements for this community yet.
+            {t('There are no published announcements for this community yet.')}
           </p>
         </div>
       ) : (
@@ -78,7 +80,7 @@ export default function CommunityAnnouncementList({ communityId }) {
               {Boolean(item.is_pinned) && (
                 <span className="mb-4 inline-flex items-center gap-1 rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">
                   <Pin className="h-3 w-3" />
-                  Pinned
+                  {t('Pinned')}
                 </span>
               )}
 
@@ -105,16 +107,16 @@ export default function CommunityAnnouncementList({ communityId }) {
                   className="mt-4 inline-flex items-center gap-2 font-semibold text-orange-600 hover:underline"
                 >
                   <FileText className="h-4 w-4" />
-                  View PDF Attachment
+                  {t('View PDF Attachment')}
                 </a>
               )}
 
               <div className="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-400">
-                {item.creator || 'Community Team'}
+                {item.creator || t('Community Team')}
                 {item.published_at && (
                   <>
                     {' • '}
-                    {new Date(item.published_at).toLocaleDateString('en-IN')}
+                    {new Date(item.published_at).toLocaleDateString(intlLocale)}
                   </>
                 )}
               </div>

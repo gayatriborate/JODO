@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import api from './services/api';
+import { useLanguage } from './context/LanguageContext';
 
 import Layout from './components/layout/Layout';
 import ScrollToTop from './components/common/ScrollToTop';
@@ -19,11 +20,13 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import LeadershipIdeas from './pages/LeadershipIdeas';
+import Contact from './pages/Contact';
 const Admin = lazy(() => import('./pages/Admin'));
 import AdminLogin from './pages/AdminLogin';
 import CommunityChat from './pages/CommunityChat';
 
 export default function App() {
+  const { t } = useLanguage();
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
   useEffect(() => {
@@ -43,7 +46,7 @@ export default function App() {
       <ScrollToTop />
       {maintenanceMode && (
         <div role="alert" className="fixed inset-x-0 top-0 z-[100] bg-amber-500 px-4 py-3 text-center text-sm font-bold text-navy-950">
-          JODO is temporarily under maintenance. Normal citizen operations may be unavailable; admin and authentication access remains available.
+          {t('JODO is temporarily under maintenance. Normal citizen operations may be unavailable; admin and authentication access remains available.')}
         </div>
       )}
 
@@ -79,6 +82,7 @@ export default function App() {
           />
 
           <Route path="/leadership" element={<LeadershipIdeas />} />
+          <Route path="/contact" element={<Contact />} />
         </Route>
 
         {/* Authentication */}
@@ -92,7 +96,7 @@ export default function App() {
           path="/admin"
           element={
             <AdminRoute>
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading admin workspace...</div>}><Admin /></Suspense>
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center">{t('Loading admin workspace...')}</div>}><Admin /></Suspense>
             </AdminRoute>
           }
         />
@@ -109,7 +113,7 @@ export default function App() {
             path={path}
             element={
               <AdminRoute>
-                <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading dashboard...</div>}><Admin /></Suspense>
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center">{t('Loading dashboard...')}</div>}><Admin /></Suspense>
               </AdminRoute>
             }
           />

@@ -82,12 +82,14 @@ export function formatAdminActivityLabel(action) {
   return segments.length > 0 ? `${verb} ${segments.join(' ')}` : `${verb} platform record`;
 }
 
-export function formatAdminActivityMeta(activity) {
+export function formatAdminActivityMeta(activity, options = {}) {
+  const { t, locale = 'en-IN' } = options;
+  const translate = typeof t === 'function' ? t : (value) => value;
   const actor =
     activity?.actor_name ||
-    (activity?.entity_type === 'user' ? 'Citizen' : 'System / Former Admin');
+    (activity?.entity_type === 'user' ? translate('Citizen') : translate('System / Former Admin'));
   const timestamp = activity?.created_at
-    ? formatEventDateTime(activity.created_at)
+    ? formatEventDateTime(activity.created_at, undefined, locale)
     : '';
 
   return timestamp && timestamp !== 'Date unavailable'

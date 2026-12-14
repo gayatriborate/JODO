@@ -20,10 +20,12 @@ import {
 } from '../services/userFeatures';
 
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function CommunityChat({ embedded = false }) {
   const { id } = useParams();
   const { user } = useAuth();
+  const { t, intlLocale } = useLanguage();
 
   const [community, setCommunity] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -132,7 +134,7 @@ export default function CommunityChat({ embedded = false }) {
 
       setError(
         err.response?.data?.message ||
-          'Message could not be sent. Please try again.'
+          t('Message could not be sent. Please try again.')
       );
     } finally {
       setSending(false);
@@ -142,7 +144,7 @@ export default function CommunityChat({ embedded = false }) {
   const formatMessageTime = (date) => {
     if (!date) return '';
 
-    return new Date(date).toLocaleTimeString('en-IN', {
+    return new Date(date).toLocaleTimeString(intlLocale, {
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -153,7 +155,7 @@ export default function CommunityChat({ embedded = false }) {
       <div className="min-h-[70vh] flex items-center justify-center bg-navy-950 text-white">
         <div className="text-center">
           <Loader2 className="w-9 h-9 animate-spin mx-auto mb-3 text-saffron-400" />
-          <p className="text-slate-300">Loading community chat...</p>
+          <p className="text-slate-300">{t('Loading community chat...')}</p>
         </div>
       </div>
     );
@@ -165,18 +167,18 @@ export default function CommunityChat({ embedded = false }) {
         <AlertCircle className="w-12 h-12 text-red-400 mb-4" />
 
         <h2 className="text-xl font-bold mb-2">
-          Community Chat Unavailable
+          {t('Community Chat Unavailable')}
         </h2>
 
         <p className="text-slate-400 text-center mb-6">
-          {error || 'You cannot access this community chat.'}
+          {error || t('You cannot access this community chat.')}
         </p>
 
         <Link
           to="/dashboard"
           className="rounded-xl bg-saffron-500 px-5 py-3 font-bold text-navy-950"
         >
-          Back to Dashboard
+          {t('Back to Dashboard')}
         </Link>
       </div>
     );
@@ -193,7 +195,7 @@ export default function CommunityChat({ embedded = false }) {
             <Link
               to="/dashboard"
               className="p-2 rounded-lg bg-white/10 hover:bg-white/20"
-              aria-label="Back to dashboard"
+              aria-label={t('Back to Dashboard')}
             >
               <ArrowLeft className="w-5 h-5" />
             </Link>
@@ -204,7 +206,7 @@ export default function CommunityChat({ embedded = false }) {
               </h1>
 
               <p className="text-sm text-slate-400">
-                Community Group Chat
+                {t('Community Group Chat')}
               </p>
             </div>
           </div>
@@ -214,7 +216,7 @@ export default function CommunityChat({ embedded = false }) {
             onClick={loadChat}
             disabled={loading}
             className="p-3 rounded-xl bg-white/10 hover:bg-white/20"
-            title="Refresh chat"
+            title={t('Refresh chat')}
           >
             <RefreshCw className="w-5 h-5" />
           </button>
@@ -239,7 +241,7 @@ export default function CommunityChat({ embedded = false }) {
             }`}
           >
             <MessageSquare className="w-4 h-4" />
-            Chat
+            {t('Chat')}
           </button>
 
           <button
@@ -252,7 +254,7 @@ export default function CommunityChat({ embedded = false }) {
             }`}
           >
             <Users className="w-4 h-4" />
-            Members ({members.length})
+            {t('Members ({count})', { count: members.length })}
           </button>
         </div>
 
@@ -266,11 +268,11 @@ export default function CommunityChat({ embedded = false }) {
                   <MessageSquare className="w-12 h-12 text-slate-500 mb-3" />
 
                   <h3 className="font-bold text-lg">
-                    No messages yet
+                    {t('No messages yet')}
                   </h3>
 
                   <p className="text-slate-400 text-sm mt-1">
-                    Start the conversation with your community.
+                    {t('Start the conversation with your community.')}
                   </p>
                 </div>
               ) : (
@@ -294,8 +296,8 @@ export default function CommunityChat({ embedded = false }) {
                       >
                         <p className="text-xs font-bold mb-1 opacity-80">
                           {isMine
-                            ? 'You'
-                            : item.user?.name || 'Community Member'}
+                            ? t('You')
+                            : item.user?.name || t('Community Member')}
                         </p>
 
                         <p className="text-sm whitespace-pre-wrap break-words">
@@ -323,7 +325,7 @@ export default function CommunityChat({ embedded = false }) {
                 type="text"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Type your message..."
+                placeholder={t('Type your message...')}
                 maxLength={5000}
                 className="flex-1 min-w-0 rounded-xl bg-white/10 border border-white/10 px-4 py-3 text-white placeholder:text-slate-400 outline-none focus:border-saffron-400"
               />
@@ -339,7 +341,7 @@ export default function CommunityChat({ embedded = false }) {
                   <Send className="w-5 h-5" />
                 )}
 
-                <span className="hidden sm:inline">Send</span>
+                <span className="hidden sm:inline">{t('Send')}</span>
               </button>
             </form>
           </div>
@@ -349,12 +351,12 @@ export default function CommunityChat({ embedded = false }) {
         {activeTab === 'members' && (
           <div className="rounded-2xl border border-white/10 bg-white/5 p-4 md:p-6">
             <h2 className="text-lg font-bold mb-5">
-              Community Members
+              {t('Community Members')}
             </h2>
 
             {members.length === 0 ? (
               <p className="text-slate-400 text-center py-8">
-                No members found.
+                {t('No members found.')}
               </p>
             ) : (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -373,7 +375,7 @@ export default function CommunityChat({ embedded = false }) {
                       </p>
 
                       <p className="text-xs text-slate-400">
-                        Community Member
+                        {t('Community Member')}
                       </p>
                     </div>
                   </div>

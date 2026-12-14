@@ -1,137 +1,280 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, Globe, MessageCircle, Video } from 'lucide-react';
+import { ArrowRight, Mail, MapPin, Phone } from 'lucide-react';
 import { Modal } from '../common';
+import BrandLogo from '../common/BrandLogo';
+import { SocialIcon } from '../common/SocialIcon';
+import { useBranding } from '../../context/BrandingContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { getCommunities, getPublicContactInfo } from '../../services/userFeatures';
+import {
+  buildConfiguredSocialLinks,
+  EMPTY_CONTACT_INFO,
+  formatTelHref,
+  normalizeContactInfoResponse,
+} from '../../utils/contactInfo';
 
-const footerSections = [
-  {
-    title: 'Platform',
-    links: [
-      { label: 'Home', to: '/' },
-      { label: 'About Us', to: '/about' },
-      { label: 'Communities', to: '/communities' },
-      { label: "People's Voice", to: '/peoples-voice' },
-    ],
-  },
-  {
-    title: 'Explore',
-    links: [
-      { label: 'India Network', to: '/india-network' },
-      { label: 'Events', to: '/events' },
-      { label: 'Reports', to: '/reports' },
-      { label: 'Leadership & Ideas', to: '/leadership' },
-      { label: 'Dashboard', to: '/dashboard' },
-    ],
-  },
-  {
-    title: 'Communities',
-    links: [
-      { label: 'Kisan Jodo', to: '/community/1' },
-      { label: 'Yuva Jodo', to: '/community/3' },
-      { label: 'Mahila Jodo', to: '/community/5' },
-      { label: 'All communities', to: '/communities' },
-    ],
-  },
+const quickLinks = [
+  { label: 'Home', to: '/' },
+  { label: 'About Us', to: '/about' },
+  { label: "People's Voice", to: '/peoples-voice' },
+  { label: 'India Network', to: '/india-network' },
+  { label: 'Events', to: '/events' },
+  { label: 'Reports', to: '/reports' },
+  { label: 'Leadership & Ideas', to: '/leadership' },
 ];
 
-const legalCopy = {
-  Privacy: 'This frontend demo stores a display name, profile fields, joined communities, and event registrations in your browser only. Nothing is sent to a server, and no analytics account is connected.',
-  Terms: 'JODO in this build is a demonstration interface. Submissions, registrations, and admin edits stay in the browser session or local storage and do not create official records.',
-  Guidelines: 'Treat demo discussions with respect. Do not post private data about real people. Sample communities and issues are illustrative and are not live civic records.',
-};
-
-const socials = [
-  { name: 'Website', icon: Globe },
-  { name: 'Messages', icon: MessageCircle },
-  { name: 'Video', icon: Video },
-];
 const currentYear = new Date().getFullYear();
 
 export default function Footer() {
+  const { t } = useLanguage();
+  const { platformName } = useBranding();
+  const [communities, setCommunities] = useState([]);
+  const [contactInfo, setContactInfo] = useState(EMPTY_CONTACT_INFO);
   const [legal, setLegal] = useState(null);
-  const [socialNote, setSocialNote] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    getCommunities({ per_page: 4 })
+      .then((response) => {
+        if (!active) return;
+        const list = response.data?.data || response.data?.communities || [];
+        setCommunities(Array.isArray(list) ? list.slice(0, 4) : []);
+      })
+      .catch(() => {
+        if (active) setCommunities([]);
+      });
+
+    const loadContactInfo = () => {
+      getPublicContactInfo()
+        .then((response) => {
+          if (active) {
+            setContactInfo(normalizeContactInfoResponse(response.data?.contact_info));
+          }
+        })
+        .catch(() => {
+          if (active) setContactInfo(EMPTY_CONTACT_INFO);
+        });
+    };
+
+    loadContactInfo();
+
+    const onUpdated = (event) => {
+      if (event?.detail) {
+        setContactInfo(normalizeContactInfoResponse(event.detail));
+      } else {
+        loadContactInfo();
+      }
+    };
+
+    window.addEventListener('jodo:contact-info-updated', onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('jodo:contact-info-updated', onUpdated);
+    };
+  }, []);
+
+  const socialLinks = buildConfiguredSocialLinks(contactInfo);
+  const telHref = formatTelHref(contactInfo.phone);
+
+  const configuredLegalPages = [];
+  if (contactInfo.privacy_policy) {
+    configuredLegalPages.push({
+      id: 'privacy',
+      title: t('Privacy Policy'),
+      body: contactInfo.privacy_policy,
+    });
+  }
+  if (contactInfo.terms_conditions) {
+    configuredLegalPages.push({
+      id: 'terms',
+      title: t('Terms & Conditions'),
+      body: contactInfo.terms_conditions,
+    });
+  }
 
   return (
     <footer className="bg-navy-950 text-white mt-auto">
       <div className="container-custom py-14">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
-          <div className="sm:col-span-2 lg:col-span-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+          {/* 1. Brand Column */}
+          <div>
             <Link to="/" className="inline-flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-navy-900 font-black">J<span className="text-saffron-500">O</span></span>
-              <span>
-                <span className="block text-xl font-extrabold tracking-tight">JO<span className="text-saffron-400">DO</span></span>
-              <span
-  className="hidden sm:block text-[13px] font-semibold tracking-wide text-navy-700"
-  style={{ fontFamily: 'var(--font-hindi)' }}
->
-  भारत जोड़ो
-</span>
-              </span>
+              <BrandLogo variant="footer" />
             </Link>
             <p className="text-navy-300 text-sm mt-4 leading-relaxed">
-              Every voice matters. JODO is a citizen participation interface for communities, issues, events, and ideas.
+              {t('Every voice matters. JODO is a citizen participation interface for communities, issues, events, and ideas.')}
             </p>
             <p className="text-navy-400 text-xs mt-3" style={{ fontFamily: 'var(--font-hindi)' }}>
-              हर हाथ जुड़े, हर आवाज़ सुनी जाए।
+              {t('हर हाथ जुड़े, हर आवाज़ सुनी जाए।')}
             </p>
           </div>
 
-          {footerSections.map((section) => (
-            <div key={section.title}>
-              <h4 className="text-xs font-bold text-white uppercase tracking-[0.16em] mb-4">{section.title}</h4>
-              <ul className="space-y-2.5">
-                {section.links.map((link) => (
-                  <li key={link.to + link.label}>
-                    <Link to={link.to} className="text-sm text-navy-300 hover:text-saffron-300 transition-colors">
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-
+          {/* 2. Quick Links */}
           <div>
-            <h4 className="text-xs font-bold text-white uppercase tracking-[0.16em] mb-4">Contact</h4>
-            <p className="flex items-start gap-2 text-sm text-navy-300">
-              <Mail className="w-4 h-4 mt-0.5 text-saffron-400 shrink-0" />
-              <span>contact@jodo.demo — no inbox is monitored in this frontend demo.</span>
-            </p>
-            <div className="mt-4 flex gap-2">
-              {socials.map(({ name, icon: Icon }) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={`${name} — demo only`}
-                  onClick={() => setSocialNote(`${name} is not connected in this demo.`)}
-                  className="w-10 h-10 rounded-xl border border-white/10 text-navy-200 hover:border-saffron-400 hover:text-saffron-300 transition-colors cursor-pointer flex items-center justify-center"
-                >
-                  <Icon className="w-4 h-4" />
-                </button>
+            <h4 className="text-xs font-bold text-white uppercase tracking-[0.16em] mb-4">
+              {t('Quick Links')}
+            </h4>
+            <ul className="space-y-2.5">
+              {quickLinks.map((link) => (
+                <li key={link.to}>
+                  <Link
+                    to={link.to}
+                    className="text-sm text-navy-300 hover:text-saffron-300 transition-colors"
+                  >
+                    {t(link.label)}
+                  </Link>
+                </li>
               ))}
+            </ul>
+          </div>
+
+          {/* 3. Live Communities + Visible Contact Us CTA below */}
+          <div>
+            <h4 className="text-xs font-bold text-white uppercase tracking-[0.16em] mb-4">
+              {t('Communities')}
+            </h4>
+            <ul className="space-y-2.5">
+              {communities.map((community) => (
+                <li key={community.id}>
+                  <Link
+                    to={`/community/${community.id}`}
+                    className="text-sm text-navy-300 hover:text-saffron-300 transition-colors"
+                  >
+                    {community.name}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <Link
+                  to="/communities"
+                  className="text-sm text-navy-300 hover:text-saffron-300 transition-colors"
+                >
+                  {t('Explore Communities')}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/register"
+                  className="text-sm text-navy-300 hover:text-saffron-300 transition-colors"
+                >
+                  {t('Join Community')}
+                </Link>
+              </li>
+            </ul>
+
+            <div className="mt-5 pt-4 border-t border-white/10">
+              <Link
+                to="/contact"
+                className="inline-flex items-center gap-2 rounded-xl border border-saffron-400/50 bg-saffron-500/15 px-3.5 py-2 text-xs font-bold text-saffron-200 transition-colors hover:bg-saffron-500 hover:text-navy-950"
+              >
+                <span>{t('Contact Us')}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
-            {socialNote && <p className="mt-3 text-xs text-navy-400">{socialNote}</p>}
+          </div>
+
+          {/* 4. Official Contact & Configured Social Media */}
+          <div>
+            <h4 className="text-xs font-bold text-white uppercase tracking-[0.16em] mb-4">
+              {t('Contact Us')}
+            </h4>
+
+            <div className="space-y-2.5">
+              {contactInfo.official_email && (
+                <a
+                  href={`mailto:${contactInfo.official_email}`}
+                  className="flex items-start gap-2.5 text-sm text-navy-300 hover:text-saffron-300 transition-colors"
+                >
+                  <Mail className="w-4 h-4 mt-0.5 text-saffron-400 shrink-0" />
+                  <span className="break-all">{contactInfo.official_email}</span>
+                </a>
+              )}
+
+              {contactInfo.phone && telHref && (
+                <a
+                  href={telHref}
+                  className="flex items-start gap-2.5 text-sm text-navy-300 hover:text-saffron-300 transition-colors"
+                >
+                  <Phone className="w-4 h-4 mt-0.5 text-saffron-400 shrink-0" />
+                  <span>{contactInfo.phone}</span>
+                </a>
+              )}
+
+              {contactInfo.office_address && (
+                <p className="flex items-start gap-2.5 text-sm text-navy-300 leading-relaxed">
+                  <MapPin className="w-4 h-4 mt-0.5 text-saffron-400 shrink-0" />
+                  <span>{contactInfo.office_address}</span>
+                </p>
+              )}
+
+              {!contactInfo.official_email &&
+                !contactInfo.phone &&
+                !contactInfo.office_address && (
+                  <p className="text-sm text-navy-300 leading-relaxed">
+                    {t('Reach out to our team directly through the Contact Us page.')}
+                  </p>
+                )}
+            </div>
+
+            {socialLinks.length > 0 && (
+              <div className="mt-5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-400 mb-2.5">
+                  {t('Social Media')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {socialLinks.map((item) => (
+                    <a
+                      key={item.key}
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={item.label}
+                      title={item.label}
+                      className="w-9 h-9 rounded-xl border border-white/10 text-navy-200 hover:border-saffron-400 hover:text-saffron-300 transition-colors flex items-center justify-center"
+                    >
+                      <SocialIcon platformKey={item.key} className="w-4 h-4" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
+      {/* Bottom Legal & Copyright Bar */}
       <div className="border-t border-white/10">
         <div className="container-custom flex flex-col sm:flex-row items-center justify-between py-5 gap-3">
           <p className="text-xs text-navy-400 text-center sm:text-left">
-            &copy; {currentYear} JODO — India&apos;s Citizen Participation Platform. Demo interface.
+            &copy; {currentYear} {platformName || 'JODO'} &mdash; {t("India's Citizen Participation Platform.")}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
-            {Object.keys(legalCopy).map((name) => (
-              <button key={name} type="button" onClick={() => setLegal(name)} className="text-navy-300 hover:text-saffron-300 cursor-pointer">
-                {name === 'Guidelines' ? 'Community Guidelines' : name === 'Terms' ? 'Terms' : 'Privacy Policy'}
-              </button>
-            ))}
-          </div>
+          {configuredLegalPages.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
+              {configuredLegalPages.map((page) => (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => setLegal(page)}
+                  className="text-navy-300 hover:text-saffron-300 cursor-pointer"
+                >
+                  {page.title}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      <Modal isOpen={Boolean(legal)} onClose={() => setLegal(null)} title={legal === 'Guidelines' ? 'Community Guidelines' : legal === 'Terms' ? 'Terms' : 'Privacy Policy'}>
-        <p className="text-sm leading-relaxed text-navy-600">{legal ? legalCopy[legal] : ''}</p>
+      <Modal
+        isOpen={Boolean(legal)}
+        onClose={() => setLegal(null)}
+        title={legal?.title || ''}
+      >
+        <p className="text-sm leading-relaxed text-navy-700 whitespace-pre-line">
+          {legal?.body || ''}
+        </p>
       </Modal>
     </footer>
   );

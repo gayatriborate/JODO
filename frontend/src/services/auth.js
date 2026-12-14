@@ -219,6 +219,21 @@ export async function getAdminEvent(id) {
   return api.get(`/api/admin/events/${id}`, adminRequestOptions());
 }
 
+export async function getAdminEventProposals(params = {}) {
+  return api.get('/api/admin/event-proposals', {
+    ...adminRequestOptions(),
+    params,
+  });
+}
+
+export async function reviewAdminEventProposal(id, action, feedback = '') {
+  return api.patch(
+    `/api/admin/event-proposals/${id}/review`,
+    { action, feedback },
+    adminRequestOptions()
+  );
+}
+
 export async function createAdminEvent(data) {
   return api.post('/api/admin/events', data, adminRequestOptions());
 }
@@ -370,6 +385,16 @@ export async function getSystemSettings() {
 
 export async function updateSystemSettings(settings) {
   return api.put('/api/admin/settings', settings, adminRequestOptions());
+}
+
+export async function uploadAdminLogo(logoFile) {
+  const formData = new FormData();
+  formData.append('logo', logoFile);
+  return api.post('/api/admin/settings/logo', formData, adminRequestOptions());
+}
+
+export async function resetAdminLogo() {
+  return api.delete('/api/admin/settings/logo', adminRequestOptions());
 }
 
 export async function getAdminWebsitePage(slug) {
@@ -542,4 +567,47 @@ export async function markAllAdminNotificationsRead() {
     {},
     adminRequestOptions()
   );
+}
+
+// ========================================
+// ADMIN WEBSITE CONTACT INFO & MESSAGES APIs
+// ========================================
+
+export async function getAdminContactInfo() {
+  return api.get('/api/admin/contact-info', adminRequestOptions());
+}
+
+export async function updateAdminContactInfo(contactInfo) {
+  return api.put('/api/admin/contact-info', contactInfo, adminRequestOptions());
+}
+
+export async function getAdminContactMessages(params = {}) {
+  return api.get('/api/admin/contact-messages', {
+    ...adminRequestOptions(),
+    params,
+  });
+}
+
+export async function getAdminContactMessage(id) {
+  return api.get(`/api/admin/contact-messages/${id}`, adminRequestOptions());
+}
+
+export async function markAdminContactMessageRead(id, isRead = true) {
+  return api.patch(
+    `/api/admin/contact-messages/${id}/read`,
+    { is_read: isRead },
+    adminRequestOptions()
+  );
+}
+
+export async function updateAdminContactMessageStatus(id, status) {
+  return api.patch(
+    `/api/admin/contact-messages/${id}/status`,
+    { status },
+    adminRequestOptions()
+  );
+}
+
+export async function deleteAdminContactMessage(id) {
+  return api.delete(`/api/admin/contact-messages/${id}`, adminRequestOptions());
 }

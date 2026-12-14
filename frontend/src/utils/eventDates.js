@@ -61,7 +61,7 @@ export function isPastEvent(event, nowMs = Date.now()) {
   return getEventPhase(event, nowMs) === 'past';
 }
 
-export function formatEventDate(value, timeZone) {
+export function formatEventDate(value, timeZone, locale = 'en-IN') {
   const ms = parseEventTimestamp(value);
   if (ms === null) return 'Date unavailable';
 
@@ -73,10 +73,10 @@ export function formatEventDate(value, timeZone) {
   };
   if (timeZone) options.timeZone = timeZone;
 
-  return new Date(ms).toLocaleDateString('en-IN', options);
+  return new Date(ms).toLocaleDateString(locale, options);
 }
 
-export function formatEventTime(value, timeZone) {
+export function formatEventTime(value, timeZone, locale = 'en-IN') {
   const ms = parseEventTimestamp(value);
   if (ms === null) return '';
 
@@ -86,10 +86,10 @@ export function formatEventTime(value, timeZone) {
   };
   if (timeZone) options.timeZone = timeZone;
 
-  return new Date(ms).toLocaleTimeString('en-IN', options);
+  return new Date(ms).toLocaleTimeString(locale, options);
 }
 
-export function formatEventDateTime(value, timeZone) {
+export function formatEventDateTime(value, timeZone, locale = 'en-IN') {
   const ms = parseEventTimestamp(value);
   if (ms === null) return 'Date unavailable';
 
@@ -99,5 +99,5 @@ export function formatEventDateTime(value, timeZone) {
   };
   if (timeZone) options.timeZone = timeZone;
 
-  return new Date(ms).toLocaleString('en-IN', options);
+  return new Date(ms).toLocaleString(locale, options);
 }

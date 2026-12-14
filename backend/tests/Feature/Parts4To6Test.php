@@ -74,7 +74,7 @@ class Parts4To6Test extends TestCase
             'platform_description' => 'National civic platform',
             'administrator_email' => 'administrator@example.test',
             'support_email' => 'support@example.test',
-            'support_contact' => '+91-9999999999',
+            'support_contact' => '9999999999',
             'email_notifications' => true,
             'user_notifications' => true,
             'new_user_registration_notifications' => true,

@@ -147,11 +147,31 @@ final class AdminScope
             $admin
         )->select('communities.id');
 
-        if (in_array($admin->role?->slug, ['super-admin', 'national-administrator'], true)) {
-            return $query;
-        }
-
-        return $query->whereIn('community_id', $communityIds);
+        return match ($admin->role?->slug) {
+            'super-admin', 'national-administrator' => $query,
+            'state-administrator' => $admin->state_id
+                ? $query->where(function (Builder $events) use ($communityIds, $admin): void {
+                    $events->whereIn('community_id', $communityIds)
+                        ->orWhere(function (Builder $geographic) use ($admin): void {
+                            $geographic->whereNull('community_id')
+                                ->where('state_id', $admin->state_id);
+                        });
+                })
+                : $query->whereRaw('1 = 0'),
+            'district-administrator' => $admin->district_id
+                ? $query->where(function (Builder $events) use ($communityIds, $admin): void {
+                    $events->whereIn('community_id', $communityIds)
+                        ->orWhere(function (Builder $geographic) use ($admin): void {
+                            $geographic->whereNull('community_id')
+                                ->where('district_id', $admin->district_id);
+                        });
+                })
+                : $query->whereRaw('1 = 0'),
+            'community-coordinator' => $admin->community_id
+                ? $query->where('community_id', $admin->community_id)
+                : $query->whereRaw('1 = 0'),
+            default => $query->whereRaw('1 = 0'),
+        };
     }
 
     public static function canManageEvent(Admin $admin, Event $event): bool
@@ -160,6 +180,64 @@ final class AdminScope
             Event::query()->whereKey($event->id),
             $admin
         )->exists();
+    }
+
+    /**
+     * Event proposals are routed to the administrator responsible for the
+     * narrowest scope selected by the citizen:
+     * community -> district -> state -> national.
+     * Super Admin retains platform-wide oversight.
+     */
+    public static function applyEventProposals(
+        Builder $query,
+        Admin $admin
+    ): Builder {
+        return match ($admin->role?->slug) {
+            'super-admin' => $query,
+            'national-administrator' => $query
+                ->whereNull('community_id')
+                ->whereNull('district_id')
+                ->whereNull('state_id'),
+            'state-administrator' => $admin->state_id
+                ? $query->whereNull('community_id')
+                    ->whereNull('district_id')
+                    ->where('state_id', $admin->state_id)
+                : $query->whereRaw('1 = 0'),
+            'district-administrator' => $admin->district_id
+                ? $query->whereNull('community_id')
+                    ->where('district_id', $admin->district_id)
+                : $query->whereRaw('1 = 0'),
+            'community-coordinator' => $admin->community_id
+                ? $query->where('community_id', $admin->community_id)
+                : $query->whereRaw('1 = 0'),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+
+    public static function canReviewEventProposal(Admin $admin, Event $event): bool
+    {
+        $role = $admin->role?->slug;
+
+        if ($role === 'super-admin') {
+            return true;
+        }
+
+        if ($event->community_id !== null) {
+            return $role === 'community-coordinator'
+                && (int) $admin->community_id === (int) $event->community_id;
+        }
+
+        if ($event->district_id !== null) {
+            return $role === 'district-administrator'
+                && (int) $admin->district_id === (int) $event->district_id;
+        }
+
+        if ($event->state_id !== null) {
+            return $role === 'state-administrator'
+                && (int) $admin->state_id === (int) $event->state_id;
+        }
+
+        return $role === 'national-administrator';
     }
 
     public static function applyAnnouncements(

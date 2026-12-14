@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Send, Eye, EyeOff, ChevronDown, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { SearchBar, FilterTabs, StatusBadge, Modal, EmptyState, ClearFilters } from '../components/common/index';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   createIssue,
   createIssueSuggestion,
@@ -15,6 +16,7 @@ import {
 
 export default function PeoplesVoice() {
   const { user } = useAuth();
+  const { t, intlLocale } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [search, setSearch] = useState('');
@@ -59,7 +61,7 @@ export default function PeoplesVoice() {
         if (active) setStates(data.data || []);
       })
       .catch((requestError) => {
-        if (active) setError(requestError.response?.data?.message || 'Unable to load locations.');
+        if (active) setError(requestError.response?.data?.message || t('Unable to load locations.'));
       });
 
     return () => { active = false; };
@@ -89,7 +91,7 @@ export default function PeoplesVoice() {
         setStatuses(data.statuses || []);
       })
       .catch((requestError) => {
-        if (active) setError(requestError.response?.data?.message || 'Unable to load issues.');
+        if (active) setError(requestError.response?.data?.message || t('Unable to load issues.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -104,7 +106,7 @@ export default function PeoplesVoice() {
         .then(({ data }) => setDistricts(data.data || []))
         .catch((requestError) => setFormErrors((current) => ({
           ...current,
-          district: requestError.response?.data?.message || 'Unable to load districts.',
+          district: requestError.response?.data?.message || t('Unable to load districts.'),
         })));
     } else {
       setDistricts([]);
@@ -115,7 +117,7 @@ export default function PeoplesVoice() {
     if (selectedFilterState !== 'All') {
       getDistricts(selectedFilterState)
         .then(({ data }) => setFilterDistricts(data.data || []))
-        .catch((requestError) => setError(requestError.response?.data?.message || 'Unable to load districts.'));
+        .catch((requestError) => setError(requestError.response?.data?.message || t('Unable to load districts.')));
     } else {
       setFilterDistricts([]);
     }
@@ -123,13 +125,13 @@ export default function PeoplesVoice() {
 
   const validate = () => {
     const errs = {};
-    if (!formTitle.trim()) errs.title = 'Title is required';
-    if (!formCategory.trim()) errs.category = 'Category is required';
-    if (!formState) errs.state = 'Please select a state';
-    if (!formDistrict) errs.district = 'Please select a district';
-    if (!formDescription.trim()) errs.description = 'Description is required';
+    if (!formTitle.trim()) errs.title = t('Title is required');
+    if (!formCategory.trim()) errs.category = t('Category is required');
+    if (!formState) errs.state = t('Please select a state');
+    if (!formDistrict) errs.district = t('Please select a district');
+    if (!formDescription.trim()) errs.description = t('Description is required');
     if (formDescription.trim().length > 0 && formDescription.trim().length < 20)
-      errs.description = 'Description must be at least 20 characters';
+      errs.description = t('Description must be at least 20 characters');
     setFormErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -172,10 +174,10 @@ export default function PeoplesVoice() {
           date: issue.created_at,
         })));
       } catch (requestError) {
-        setError(requestError.response?.data?.message || 'Issue submitted, but the public issue list could not be refreshed.');
+        setError(requestError.response?.data?.message || t('Issue submitted, but the public issue list could not be refreshed.'));
       }
     } catch (requestError) {
-      setSubmitError(requestError.response?.data?.message || 'Unable to submit your issue.');
+      setSubmitError(requestError.response?.data?.message || t('Unable to submit your issue.'));
     } finally {
       setSubmitting(false);
     }
@@ -189,7 +191,7 @@ export default function PeoplesVoice() {
       const { data } = await getIssue(issue.id);
       setSelectedIssue({ ...data.issue, stateName: data.issue.state?.name || '', districtName: data.issue.district?.name || '' });
     } catch (requestError) {
-      setSuggestionError(requestError.response?.data?.message || 'Unable to load issue details.');
+      setSuggestionError(requestError.response?.data?.message || t('Unable to load issue details.'));
     }
   };
 
@@ -206,10 +208,10 @@ export default function PeoplesVoice() {
         setTrackMessage('');
         openDetail(found);
       } else {
-        setTrackMessage('No issue belonging to your account matches that tracking ID.');
+        setTrackMessage(t('No issue belonging to your account matches that tracking ID.'));
       }
     } catch (requestError) {
-      setTrackMessage(requestError.response?.data?.message || 'Unable to look up this issue.');
+      setTrackMessage(requestError.response?.data?.message || t('Unable to look up this issue.'));
     }
   };
 
@@ -225,11 +227,11 @@ export default function PeoplesVoice() {
     try {
       await createIssueSuggestion(selectedIssue.id, { message: suggestion.trim() });
       setSuggestion('');
-      setSuggestionNotice('Suggestion submitted.');
+      setSuggestionNotice(t('Suggestion submitted.'));
       const { data } = await getIssue(selectedIssue.id);
       setSelectedIssue({ ...data.issue, stateName: data.issue.state?.name || '', districtName: data.issue.district?.name || '' });
     } catch (requestError) {
-      setSuggestionError(requestError.response?.data?.message || 'Unable to submit your suggestion.');
+      setSuggestionError(requestError.response?.data?.message || t('Unable to submit your suggestion.'));
     } finally {
       setSubmitting(false);
     }
@@ -274,14 +276,14 @@ export default function PeoplesVoice() {
 
       {/* Badge */}
       <span className="inline-flex items-center gap-2 rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-300 px-4 py-2 text-sm font-bold mb-6">
-        🇮🇳 Citizen Participation
+        {t('🇮🇳 Citizen Participation')}
       </span>
 
       {/* Heading */}
       <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-tight">
-        People's Voice
+        {t("People's Voice")}
         <span className="block text-orange-400 mt-2">
-          जनता की आवाज़
+          {t('Voice of the People')}
         </span>
       </h1>
 
@@ -290,8 +292,7 @@ export default function PeoplesVoice() {
 
       {/* Description */}
       <p className="text-white/80 text-base sm:text-lg lg:text-xl mt-6 leading-relaxed max-w-2xl">
-        Raise issues that matter. Share your concerns, support your
-        community, and help create a better India. Every voice matters.
+        {t('Raise issues that matter. Share your concerns, support your community, and help create a better India. Every voice matters.')}
       </p>
 
       {/* Buttons */}
@@ -302,14 +303,14 @@ export default function PeoplesVoice() {
           className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-400 text-[#10243d] font-bold px-6 py-3.5 rounded-xl transition-all duration-300 hover:-translate-y-1 shadow-lg"
         >
           <Send className="w-4 h-4" />
-          Raise Your Voice
+          {t('Raise Your Voice')}
         </button>
 
         <a
           href="#browse-issues"
-          className="inline-flex items-center gap-2 border border-white/30 bg-white/10 backdrop-blur-md text-white font-semibold px-6 py-3.5 rounded-xl hover:bg-white/20 transition-all"
+         className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-400 text-[#10243d] font-bold px-6 py-3.5 rounded-xl transition-all duration-300 hover:-translate-y-1 shadow-lg"
         >
-          Explore Issues
+          {t('Explore Issues')}
         </a>
 
       </div>
@@ -324,10 +325,9 @@ export default function PeoplesVoice() {
           <div className="card border-saffron-200 bg-saffron-50">
             <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
               <div className="flex-1">
-                <h2 className="text-2xl font-bold text-navy-900 mb-2">Your Voice, Your Power</h2>
+                <h2 className="text-2xl font-bold text-navy-900 mb-2">{t('Your Voice, Your Power')}</h2>
                 <p className="text-navy-600 leading-relaxed">
-                  JODO lets signed-in citizens submit and track civic issues. Public issues can be
-                  viewed by everyone; private issues are visible only to you and authorized administrators.
+                  {t('JODO lets signed-in citizens submit and track civic issues. Public issues can be viewed by everyone; private issues are visible only to you and authorized administrators.')}
                 </p>
               </div>
               <button
@@ -335,7 +335,7 @@ export default function PeoplesVoice() {
                 className="btn-primary shrink-0"
               >
                 <Send className="w-4 h-4" />
-                Submit an Issue
+                {t('Submit an Issue')}
               </button>
             </div>
           </div>
@@ -343,15 +343,19 @@ export default function PeoplesVoice() {
       </section>
 
       {/* Browse Issues */}
-      <section className="px-4 sm:px-6 lg:px-8 pb-4">
+      {/* Browse Issues */}
+<section
+  id="browse-issues"
+  className="px-4 sm:px-6 lg:px-8 pb-4"
+>
         <div className="container-custom space-y-5">
-          <h2 className="section-title text-2xl">Browse Public Issues</h2>
+          <h2 className="section-title text-2xl">{t('Browse Public Issues')}</h2>
           <form onSubmit={handleTrack} className="card !p-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
             <label className="text-sm font-medium text-navy-700">
-              Track your issue
-              <input value={trackQuery} onChange={(event) => setTrackQuery(event.target.value)} placeholder="Enter your issue tracking ID" className="input-field mt-1.5" />
+              {t('Track your issue')}
+              <input value={trackQuery} onChange={(event) => setTrackQuery(event.target.value)} placeholder={t('Enter your issue tracking ID')} className="input-field mt-1.5" />
             </label>
-            <button type="submit" className="btn-secondary">Look up</button>
+            <button type="submit" className="btn-secondary">{t('Look up')}</button>
             {trackMessage && <p role="status" className="sm:col-span-2 text-sm text-navy-500">{trackMessage}</p>}
           </form>
           <div className="max-w-md">
@@ -363,7 +367,7 @@ export default function PeoplesVoice() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-medium text-navy-500">
-              State
+              {t('State')}
               <select
                 value={selectedFilterState}
                 onChange={(event) => {
@@ -372,35 +376,34 @@ export default function PeoplesVoice() {
                 }}
                 className="input-field mt-1.5 text-sm"
               >
-                <option value="All">All states</option>
+                <option value="All">{t('All states')}</option>
                 {states.map((state) => <option key={state.id} value={state.id}>{state.name}</option>)}
               </select>
             </label>
             <label className="text-xs font-medium text-navy-500">
-              District
+              {t('District')}
               <select
                 value={selectedFilterDistrict}
                 onChange={(event) => setSelectedFilterDistrict(event.target.value)}
                 className="input-field mt-1.5 text-sm"
                 disabled={selectedFilterState === 'All'}
               >
-                <option value="All">All districts</option>
+                <option value="All">{t('All districts')}</option>
                 {filterDistricts.map((district) => <option key={district.id} value={district.id}>{district.name}</option>)}
               </select>
             </label>
           </div>
           <div>
-            <p className="text-xs font-medium text-navy-500 mb-2 uppercase tracking-wider">Category</p>
+            <p className="text-xs font-medium text-navy-500 mb-2 uppercase tracking-wider">{t('Category')}</p>
             <FilterTabs categories={['All', ...categories]} active={activeCategory} onChange={setActiveCategory} />
           </div>
           <div>
-            <p className="text-xs font-medium text-navy-500 mb-2 uppercase tracking-wider">Status</p>
+            <p className="text-xs font-medium text-navy-500 mb-2 uppercase tracking-wider">{t('Status')}</p>
             <FilterTabs categories={['All', ...statuses]} active={activeStatus} onChange={setActiveStatus} />
           </div>
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-navy-500">
-              Showing <span className="font-semibold text-navy-700">{filtered.length}</span>{' '}
-              {filtered.length === 1 ? 'issue' : 'issues'}
+              {t(filtered.length === 1 ? 'Showing {count} issue' : 'Showing {count} issues', { count: filtered.length })}
             </p>
             <ClearFilters
               visible={filtersActive}
@@ -421,12 +424,12 @@ export default function PeoplesVoice() {
         <div className="container-custom">
           {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
           {loading ? (
-            <p className="py-12 text-center text-navy-600">Loading issues...</p>
+            <p className="py-12 text-center text-navy-600">{t('Loading issues...')}</p>
           ) : filtered.length === 0 ? (
             <EmptyState
               icon="📭"
-              title="No issues found"
-              message="Try changing your filters or search to discover issues."
+              title={t('No issues found')}
+              message={t('Try changing your filters or search to discover issues.')}
             />
           ) : (
             <div className="space-y-4">
@@ -439,13 +442,13 @@ export default function PeoplesVoice() {
                   <div className="flex flex-col sm:flex-row sm:items-start gap-4">
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-2">
-                        <span className="badge-saffron">{issue.category}</span>
+                        <span className="badge-saffron">{t(issue.category)}</span>
                         <StatusBadge status={issue.status} />
                       </div>
                       <h3 className="font-semibold text-navy-900 text-lg">{issue.title}</h3>
                       <p className="text-xs text-navy-400 mt-1">
                         📍 {issue.districtName}, {issue.stateName} ·{' '}
-                        {new Date(issue.date).toLocaleDateString('en-IN', {
+                        {new Date(issue.date).toLocaleDateString(intlLocale, {
                           year: 'numeric',
                           month: 'short',
                           day: 'numeric',
@@ -457,7 +460,7 @@ export default function PeoplesVoice() {
                     </div>
                     <div className="flex sm:flex-col items-center sm:items-end gap-4 sm:gap-2 shrink-0">
                       <span className="flex items-center gap-1.5 text-sm text-navy-500">
-                        {issue.suggestions_count || 0} suggestions
+                        {t('{count} suggestions', { count: issue.suggestions_count || 0 })}
                       </span>
                     </div>
                   </div>
@@ -476,28 +479,28 @@ export default function PeoplesVoice() {
           setSubmitSuccess(false);
           setFormErrors({});
         }}
-        title="Submit an Issue"
+        title={t('Submit an Issue')}
       >
         {submitSuccess ? (
           <div className="text-center py-8">
             <CheckCircle2 className="w-16 h-16 text-growth-500 mx-auto mb-4" />
-            <h3 className="text-xl font-bold text-navy-900 mb-2">Issue Submitted</h3>
-            <p className="text-navy-500">Your issue has been saved to your account.</p>
+            <h3 className="text-xl font-bold text-navy-900 mb-2">{t('Issue Submitted')}</h3>
+            <p className="text-navy-500">{t('Your issue has been saved to your account.')}</p>
             <p className="mt-4 rounded-lg bg-navy-50 p-3 text-sm font-semibold text-navy-800">
-              Tracking ID: <span className="text-saffron-700">{createdIssue?.tracking_id}</span>
+              {t('Tracking ID:')} <span className="text-saffron-700">{createdIssue?.tracking_id}</span>
             </p>
-            <button type="button" onClick={() => setShowSubmitModal(false)} className="btn-secondary mt-5">Close</button>
+            <button type="button" onClick={() => setShowSubmitModal(false)} className="btn-secondary mt-5">{t('Close')}</button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Title */}
             <div>
-              <label className="block text-sm font-medium text-navy-700 mb-1">Issue Title *</label>
+              <label className="block text-sm font-medium text-navy-700 mb-1">{t('Issue Title *')}</label>
               <input
                 type="text"
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="Brief title of the issue"
+                placeholder={t('Brief title of the issue')}
                 className="input-field"
               />
               {formErrors.title && (
@@ -509,12 +512,12 @@ export default function PeoplesVoice() {
 
             {/* Category */}
             <div>
-              <label className="block text-sm font-medium text-navy-700 mb-1">Category *</label>
+              <label className="block text-sm font-medium text-navy-700 mb-1">{t('Category *')}</label>
               <input
                 type="text"
                 value={formCategory}
                 onChange={(e) => setFormCategory(e.target.value)}
-                placeholder="Enter a category"
+                placeholder={t('Enter a category')}
                 className="input-field"
               />
               {formErrors.category && (
@@ -527,7 +530,7 @@ export default function PeoplesVoice() {
             {/* State & District */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-navy-700 mb-1">State *</label>
+                <label className="block text-sm font-medium text-navy-700 mb-1">{t('State *')}</label>
                 <div className="relative">
                   <select
                     value={formState}
@@ -537,7 +540,7 @@ export default function PeoplesVoice() {
                     }}
                     className="input-field appearance-none pr-10"
                   >
-                    <option value="">Select state</option>
+                    <option value="">{t('Select state')}</option>
                     {states.map((state) => (
                       <option key={state.id} value={state.id}>{state.name}</option>
                     ))}
@@ -551,7 +554,7 @@ export default function PeoplesVoice() {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-navy-700 mb-1">District *</label>
+                <label className="block text-sm font-medium text-navy-700 mb-1">{t('District *')}</label>
                 <div className="relative">
                   <select
                     value={formDistrict}
@@ -559,7 +562,7 @@ export default function PeoplesVoice() {
                     className="input-field appearance-none pr-10"
                     disabled={!formState}
                   >
-                    <option value="">Select district</option>
+                    <option value="">{t('Select district')}</option>
                     {districts.map((district) => (
                       <option key={district.id} value={district.id}>{district.name}</option>
                     ))}
@@ -576,12 +579,12 @@ export default function PeoplesVoice() {
 
             {/* Description */}
             <div>
-              <label className="block text-sm font-medium text-navy-700 mb-1">Description *</label>
+              <label className="block text-sm font-medium text-navy-700 mb-1">{t('Description *')}</label>
               <textarea
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
                 rows={4}
-                placeholder="Describe the issue in detail (at least 20 characters)"
+                placeholder={t('Describe the issue in detail (at least 20 characters)')}
                 className="input-field resize-none"
               />
               {formErrors.description && (
@@ -593,7 +596,7 @@ export default function PeoplesVoice() {
 
             {/* Visibility */}
             <div>
-              <label className="block text-sm font-medium text-navy-700 mb-2">Visibility</label>
+              <label className="block text-sm font-medium text-navy-700 mb-2">{t('Visibility')}</label>
               <div className="flex gap-4">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -605,7 +608,7 @@ export default function PeoplesVoice() {
                     className="accent-saffron-500"
                   />
                   <Eye className="w-4 h-4 text-navy-500" />
-                  <span className="text-sm text-navy-700">Public</span>
+                  <span className="text-sm text-navy-700">{t('Public')}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -617,7 +620,7 @@ export default function PeoplesVoice() {
                     className="accent-saffron-500"
                   />
                   <EyeOff className="w-4 h-4 text-navy-500" />
-                  <span className="text-sm text-navy-700">Private</span>
+                  <span className="text-sm text-navy-700">{t('Private')}</span>
                 </label>
               </div>
             </div>
@@ -625,7 +628,7 @@ export default function PeoplesVoice() {
             {submitError && <p role="alert" className="text-sm text-red-600">{submitError}</p>}
             <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
               <Send className="w-4 h-4" />
-              Submit Issue
+              {t('Submit Issue')}
             </button>
           </form>
         )}
@@ -640,12 +643,12 @@ export default function PeoplesVoice() {
         {selectedIssue && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
-              <span className="badge-saffron">{selectedIssue.category}</span>
+              <span className="badge-saffron">{t(selectedIssue.category)}</span>
               <StatusBadge status={selectedIssue.status} />
             </div>
             <div className="text-sm text-navy-500">
               📍 {selectedIssue.districtName || selectedIssue.district?.name}, {selectedIssue.stateName || selectedIssue.state?.name} ·{' '}
-              {new Date(selectedIssue.created_at || selectedIssue.date).toLocaleDateString('en-IN', {
+              {new Date(selectedIssue.created_at || selectedIssue.date).toLocaleDateString(intlLocale, {
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric',
@@ -653,20 +656,20 @@ export default function PeoplesVoice() {
             </div>
             {(selectedIssue.tracking_id || selectedIssue.trackingId) && (
               <p className="rounded-lg bg-navy-50 p-3 text-sm text-navy-700">
-                Tracking ID: <span className="font-semibold">{selectedIssue.tracking_id || selectedIssue.trackingId}</span>
+                {t('Tracking ID:')} <span className="font-semibold">{selectedIssue.tracking_id || selectedIssue.trackingId}</span>
               </p>
             )}
             <p className="text-navy-700 leading-relaxed">{selectedIssue.description}</p>
             <div className="border-t border-navy-100 pt-4">
-              <h3 className="text-sm font-semibold text-navy-800">Status history</h3>
+              <h3 className="text-sm font-semibold text-navy-800">{t('Status history')}</h3>
               <ol className="mt-4 space-y-3">
                 {(selectedIssue.history || []).map((update, index) => (
                     <li key={`${update.status}-${update.created_at}-${index}`} className="flex gap-3">
                       <span className="mt-0.5 h-3 w-3 shrink-0 rounded-full bg-saffron-500" />
                       <span className="text-sm text-navy-600">
-                        <strong>{update.status}</strong>
+                        <strong>{t(update.status)}</strong>
                         {update.note && <span className="block text-navy-500">{update.note}</span>}
-                        <span className="block text-xs text-navy-400">{new Date(update.created_at).toLocaleString('en-IN')}</span>
+                        <span className="block text-xs text-navy-400">{new Date(update.created_at).toLocaleString(intlLocale)}</span>
                       </span>
                     </li>
                 ))}
@@ -674,14 +677,14 @@ export default function PeoplesVoice() {
             </div>
             <div className="border-t border-navy-100 pt-4">
               <h3 className="text-sm font-semibold text-navy-800">
-                Suggestions ({selectedIssue.suggestions_count || (selectedIssue.suggestions || []).length})
+                {t('Suggestions ({count})', { count: selectedIssue.suggestions_count || (selectedIssue.suggestions || []).length })}
               </h3>
               <div className="mt-3 space-y-3">
                 {(selectedIssue.suggestions || []).map((item) => (
                   <p key={item.id} className="rounded-lg bg-navy-50 p-3 text-sm text-navy-700">
                     {item.message}
                     <span className="mt-1 block text-xs text-navy-400">
-                      {item.is_anonymous ? 'Anonymous' : item.name || 'Citizen'} · {new Date(item.created_at).toLocaleDateString('en-IN')}
+                      {item.is_anonymous ? t('Anonymous') : item.name || t('Citizen')} · {new Date(item.created_at).toLocaleDateString(intlLocale)}
                     </span>
                   </p>
                 ))}
@@ -693,18 +696,18 @@ export default function PeoplesVoice() {
                     onChange={(event) => setSuggestion(event.target.value)}
                     rows={3}
                     maxLength={5000}
-                    placeholder="Share a suggestion"
+                    placeholder={t('Share a suggestion')}
                     className="input-field resize-none"
                   />
                   {suggestionError && <p role="alert" className="text-sm text-red-600">{suggestionError}</p>}
                   {suggestionNotice && <p role="status" className="text-sm text-growth-700">{suggestionNotice}</p>}
                   <button type="submit" disabled={submitting || !suggestion.trim()} className="btn-secondary disabled:opacity-60">
-                    Submit suggestion
+                    {t('Submit suggestion')}
                   </button>
                 </form>
               ) : (
                 <button type="button" onClick={() => navigate('/login', { state: { from: location } })} className="btn-secondary mt-4">
-                  Sign in to submit a suggestion
+                  {t('Sign in to submit a suggestion')}
                 </button>
               )}
             </div>

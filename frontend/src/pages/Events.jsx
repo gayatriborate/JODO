@@ -22,10 +22,11 @@ import {
 } from '../components/common/index';
 
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   getEvents,
   getMyEventRegistrations,
-  registerForEvent,
+  getMyEventProposals,
   resolveMediaUrl,
 } from '../services/userFeatures';
 import {
@@ -38,6 +39,8 @@ import {
   parseEventTimestamp,
 } from '../utils/eventDates';
 import eventCover from '../assets/event-cover.svg';
+import EventProposalFormModal from '../components/events/EventProposalFormModal';
+import EventRegistrationFormModal from '../components/events/EventRegistrationFormModal';
 
 function formatDate(dateStr) {
   return formatEventDate(dateStr);
@@ -48,6 +51,7 @@ function formatTime(dateStr) {
 }
 
 export default function Events() {
+  const { t, intlLocale } = useLanguage();
   const [search, setSearch] = useState('');
   const [selectedCommunity, setSelectedCommunity] = useState('All');
   const [activePeriod, setActivePeriod] = useState('Upcoming');
@@ -58,7 +62,10 @@ export default function Events() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
+  const [registrationEvent, setRegistrationEvent] = useState(null);
+  const [proposalOpen, setProposalOpen] = useState(false);
+  const [proposalToEdit, setProposalToEdit] = useState(null);
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -82,7 +89,7 @@ export default function Events() {
           .map((registration) => String(registration.event.id))));
       })
       .catch((requestError) => {
-        if (active) setError(requestError.response?.data?.message || 'Unable to load events.');
+        if (active) setError(requestError.response?.data?.message || t('Unable to load events.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -91,31 +98,61 @@ export default function Events() {
     return () => { active = false; };
   }, [user]);
 
-  const toggleRegister = async (id) => {
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('propose') === '1') {
+      if (user) {
+        setProposalToEdit(null);
+        setProposalOpen(true);
+      }
+      return;
+    }
+
+    const editId = params.get('editProposal');
+    if (!editId || !user) return undefined;
+
+    let active = true;
+    getMyEventProposals()
+      .then((response) => {
+        if (!active) return;
+        const proposal = (response.data?.data || []).find(
+          (item) => String(item.id) === String(editId)
+        );
+        if (proposal && proposal.approval_status === 'changes_requested') {
+          setProposalToEdit(proposal);
+          setProposalOpen(true);
+        }
+      })
+      .catch(() => {
+        if (active) setNotice(t('Unable to load your event proposal.'));
+      });
+
+    return () => { active = false; };
+  }, [location.search, user, t]);
+
+  const openRegistration = (event) => {
     if (!user) {
       navigate('/login', { state: { from: location } });
       return;
     }
 
-    if (registeredSet.has(String(id))) {
-      setNotice('You are already registered for this event.');
+    if (registeredSet.has(String(event.id))) {
+      setNotice(t('You are already registered for this event.'));
       return;
     }
 
-    setSubmitting(true);
+    setShowDetailModal(false);
+    setRegistrationEvent(event);
+    setRegistrationOpen(true);
+  };
+
+  const handleRegistrationSuccess = async (event) => {
+    setRegisteredSet((current) => new Set([...current, String(event.id)]));
+    setNotice(t('Event registration successful.'));
     try {
-      await registerForEvent(id);
-      setRegisteredSet((current) => new Set([...current, String(id)]));
-      setNotice('Event registration successful.');
-      try {
-        await refreshEvents();
-      } catch (requestError) {
-        setError(requestError.response?.data?.message || 'Your registration was saved, but the event list could not be refreshed.');
-      }
+      await refreshEvents();
     } catch (requestError) {
-      setNotice(requestError.response?.data?.message || 'Unable to register for this event.');
-    } finally {
-      setSubmitting(false);
+      setError(requestError.response?.data?.message || t('Your registration was saved, but the event list could not be refreshed.'));
     }
   };
 
@@ -220,17 +257,17 @@ export default function Events() {
             {/* Badge */}
             <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-orange-400/30 bg-orange-500/15 text-orange-300 text-sm font-semibold backdrop-blur-sm">
               <Sparkles className="w-4 h-4" />
-              Connect · Participate · Grow
+              {t('Connect · Participate · Grow')}
             </span>
 
             {/* Heading */}
             <h1 className="mt-6 text-4xl sm:text-5xl lg:text-7xl font-extrabold text-white leading-tight">
-              Community
+              {t('Community')}
               <span className="block text-orange-400 mt-2">
-                Events
+                {t('Events')}
               </span>
               <span className="block text-white/80 text-2xl sm:text-3xl lg:text-4xl mt-3">
-                कार्यक्रम · एक साथ बदलाव
+                {t('Events · Shared Change')}
               </span>
             </h1>
 
@@ -239,9 +276,7 @@ export default function Events() {
 
             {/* Description */}
             <p className="mt-6 text-white/80 text-base sm:text-lg lg:text-xl leading-relaxed max-w-2xl">
-              Be part of meaningful conversations, workshops, community
-              activities, and initiatives. Meet people, share ideas, and
-              create a positive impact together.
+              {t('Be part of meaningful conversations, workshops, community activities, and initiatives. Meet people, share ideas, and create a positive impact together.')}
             </p>
 
             {/* Buttons */}
@@ -253,7 +288,7 @@ export default function Events() {
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-navy-900 font-bold transition-all duration-300 hover:-translate-y-1 shadow-lg shadow-orange-500/20"
               >
                 <CalendarCheck className="w-5 h-5" />
-                Explore Events
+                {t('Explore Events')}
               </button>
 
               <button
@@ -264,9 +299,23 @@ export default function Events() {
                 }}
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-white/25 bg-white/10 backdrop-blur-md text-white font-semibold hover:bg-white/20 transition-all duration-300"
               >
-                Upcoming Events
+                {t('Upcoming Events')}
                 <ArrowRight className="w-4 h-4" />
               </button>
+
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProposalToEdit(null);
+                    setProposalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-orange-300/60 bg-orange-500/15 text-orange-100 font-semibold hover:bg-orange-500/25 transition-all duration-300"
+                >
+                  <CalendarCheck className="w-4 h-4" />
+                  {t('Propose an Event')}
+                </button>
+              )}
 
             </div>
 
@@ -278,7 +327,7 @@ export default function Events() {
                   {events.length}
                 </p>
                 <p className="text-xs sm:text-sm text-white/60 mt-1">
-                  Community Events
+                  {t('Community Events')}
                 </p>
               </div>
 
@@ -287,7 +336,7 @@ export default function Events() {
                   {communities.length}
                 </p>
                 <p className="text-xs sm:text-sm text-white/60 mt-1">
-                  Communities Hosting Events
+                  {t('Communities Hosting Events')}
                 </p>
               </div>
 
@@ -296,7 +345,7 @@ export default function Events() {
                   {registeredCount}
                 </p>
                 <p className="text-xs sm:text-sm text-white/60 mt-1">
-                  Your Registrations
+                  {t('Your Registrations')}
                 </p>
               </div>
 
@@ -318,29 +367,29 @@ export default function Events() {
                 <div className="flex items-center gap-2 text-orange-500 mb-2">
                   <Star className="w-5 h-5 fill-orange-500" />
                   <span className="text-xs font-bold uppercase tracking-widest">
-                    Spotlight
+                    {t('Spotlight')}
                   </span>
                 </div>
 
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">
-                  Next on the Calendar
+                  {t('Next on the Calendar')}
                 </h2>
 
                 <p className="text-navy-500 mt-1 text-sm">
-                  The nearest upcoming published events from the database.
+                  {t('The nearest upcoming published events from the database.')}
                 </p>
               </div>
 
               <span className="inline-flex items-center gap-2 bg-orange-50 text-orange-700 border border-orange-100 rounded-full px-4 py-2 text-sm font-semibold w-fit">
                 <Sparkles className="w-4 h-4" />
-                Published Events
+                {t('Published Events')}
               </span>
 
             </div>
 
             {featured.length === 0 ? (
               <div className="rounded-2xl border border-navy-100 bg-white p-6 text-center text-sm text-navy-500 shadow-sm">
-                No upcoming events scheduled right now.
+                {t('No upcoming events scheduled right now')}
               </div>
             ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -370,7 +419,7 @@ export default function Events() {
 
                       <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-orange-500 text-navy-900 px-3 py-1.5 text-xs font-bold shadow-lg">
                         <Star className="w-3.5 h-3.5 fill-current" />
-                        Coming Up
+                        {t('Coming Up')}
                       </span>
 
                       <span className="absolute top-4 right-4 text-4xl drop-shadow-lg">
@@ -379,7 +428,7 @@ export default function Events() {
 
                       <div className="absolute bottom-4 left-4 right-4">
                         <span className="text-orange-300 text-xs font-bold uppercase tracking-wider">
-                          {event.community?.name || 'No community assigned'}
+                          {event.community?.name || t('No community assigned')}
                         </span>
 
                         <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-1">
@@ -397,14 +446,14 @@ export default function Events() {
 
                         <div className="flex items-start gap-2">
                           <CalendarDays className="w-4 h-4 text-orange-500 mt-0.5 shrink-0" />
-                          <span>{formatDate(event.starts_at)}</span>
+                          <span>{formatEventDate(event.starts_at, undefined, intlLocale)}</span>
                         </div>
 
                         <div className="flex items-start gap-2">
                           <Clock className="w-4 h-4 text-orange-500 mt-0.5 shrink-0" />
                           <span>
-                            {formatTime(event.starts_at)}
-                            {event.ends_at ? ` · Ends ${formatEventDateTime(event.ends_at)}` : ''}
+                            {formatEventTime(event.starts_at, undefined, intlLocale)}
+                            {event.ends_at ? ` · ${t('Ends {datetime}', { datetime: formatEventDateTime(event.ends_at, undefined, intlLocale) })}` : ''}
                           </span>
                         </div>
 
@@ -419,7 +468,7 @@ export default function Events() {
 
                         <span className="inline-flex items-center gap-1.5 text-sm text-navy-500">
                           <Users className="w-4 h-4" />
-                          {event.registrations_count} registrations
+                          {t('{count} registrations', { count: event.registrations_count })}
                         </span>
 
                         <div className="flex items-center gap-2">
@@ -430,19 +479,19 @@ export default function Events() {
                             className="px-3 py-2 rounded-xl text-sm font-semibold text-navy-600 border border-navy-200 hover:border-orange-300 hover:text-orange-600 transition-all inline-flex items-center gap-1.5"
                           >
                             <Eye className="w-4 h-4" />
-                            Details
+                            {t('Details')}
                           </button>
 
                           <button
                             type="button"
-                            onClick={() => toggleRegister(event.id)}
+                            onClick={() => openRegistration(event)}
                             className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                               isRegistered
                                 ? 'bg-green-100 text-green-800 hover:bg-green-200'
                                 : 'bg-orange-500 text-navy-900 hover:bg-orange-400'
                             }`}
                           >
-                            {isRegistered ? '✓ Registered' : 'Register'}
+                            {isRegistered ? t('✓ Registered') : t('Register')}
                           </button>
 
                         </div>
@@ -476,21 +525,21 @@ export default function Events() {
             <div className="flex items-center gap-2 text-orange-500 mb-2">
               <Ticket className="w-5 h-5" />
               <span className="text-xs font-bold uppercase tracking-widest">
-                Event Directory
+                {t('Event Directory')}
               </span>
             </div>
 
             <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">
-              Explore All Events
+              {t('Explore All Events')}
             </h2>
 
             <p className="text-sm text-navy-500 mt-1">
-              Find your next community experience.
+              {t('Find your next community experience.')}
             </p>
           </div>
 
           <div className="rounded-xl bg-navy-50 px-4 py-3">
-            <p className="text-xs text-navy-500">Events Found</p>
+            <p className="text-xs text-navy-500">{t('Events Found')}</p>
             <p className="text-2xl font-bold text-navy-900">
               {filtered.length}
             </p>
@@ -511,12 +560,12 @@ export default function Events() {
 
           <div className="relative">
             <select
-              aria-label="Filter events by community"
+              aria-label={t('Filter events by community')}
               value={selectedCommunity}
               onChange={(event) => setSelectedCommunity(event.target.value)}
               className="input-field appearance-none pr-10"
             >
-              <option value="All">All communities</option>
+              <option value="All">{t('All communities')}</option>
               {communities.map((community) => (
                 <option key={community.id} value={community.id}>
                   {community.name}
@@ -545,7 +594,7 @@ export default function Events() {
             >
               <span className="inline-flex items-center gap-2">
                 <CalendarDays className="w-4 h-4" />
-                {period} Events
+                {period === 'Upcoming' ? t('Upcoming Events') : t('Past Events')}
               </span>
             </button>
           ))}
@@ -555,11 +604,7 @@ export default function Events() {
         <div className="flex items-center justify-between gap-3 mt-6 pt-5 border-t border-navy-100">
 
           <p className="text-sm text-navy-500">
-            Showing{' '}
-            <span className="font-bold text-navy-900">
-              {filtered.length}
-            </span>{' '}
-            {filtered.length === 1 ? 'event' : 'events'}
+            {t(filtered.length === 1 ? 'Showing {count} event' : 'Showing {count} events', { count: filtered.length })}
           </p>
 
           <ClearFilters
@@ -587,15 +632,15 @@ export default function Events() {
 
   {error && <p role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
   {loading ? (
-    <p className="py-12 text-center text-navy-600">Loading events...</p>
+    <p className="py-12 text-center text-navy-600">{t('Loading events...')}</p>
   ) : filtered.length === 0 ? (
         <EmptyState
           icon="📅"
-          title={activePeriod === 'Upcoming' ? 'No upcoming events' : 'No past events'}
+          title={activePeriod === 'Upcoming' ? t('No upcoming events') : t('No past events')}
           message={
             activePeriod === 'Upcoming'
-              ? 'There are no upcoming published events matching your filters.'
-              : 'There are no past published events matching your filters.'
+              ? t('There are no upcoming published events matching your filters.')
+              : t('There are no past published events matching your filters.')
           }
         />
       ) : (
@@ -629,7 +674,7 @@ export default function Events() {
 
                   {/* Category */}
                   <span className="absolute top-4 left-4 rounded-full bg-white/90 backdrop-blur-md px-3 py-1.5 text-xs font-bold text-navy-800 shadow-sm">
-                    {event.community?.name || 'No community assigned'}
+                    {event.community?.name || t('No community assigned')}
                   </span>
 
                   <span
@@ -641,7 +686,7 @@ export default function Events() {
                           : 'bg-navy-900/80 text-white'
                     }`}
                   >
-                    {phase === 'upcoming' ? 'Coming Up' : phase === 'ongoing' ? 'Ongoing' : 'Past Event'}
+                    {phase === 'upcoming' ? t('Coming Up') : phase === 'ongoing' ? t('Ongoing') : t('Past Event')}
                   </span>
 
                   {/* Emoji */}
@@ -666,14 +711,14 @@ export default function Events() {
 
                     <div className="flex items-start gap-2">
                       <CalendarDays className="w-4 h-4 text-orange-500 mt-0.5 shrink-0" />
-                      <span>{formatDate(event.starts_at)}</span>
+                      <span>{formatEventDate(event.starts_at, undefined, intlLocale)}</span>
                     </div>
 
                     <div className="flex items-start gap-2">
                       <Clock className="w-4 h-4 text-orange-500 mt-0.5 shrink-0" />
                       <span>
-                        {formatTime(event.starts_at)}
-                        {event.ends_at ? ` · Ends ${formatEventDateTime(event.ends_at)}` : ''}
+                        {formatEventTime(event.starts_at, undefined, intlLocale)}
+                        {event.ends_at ? ` · ${t('Ends {datetime}', { datetime: formatEventDateTime(event.ends_at, undefined, intlLocale) })}` : ''}
                       </span>
                     </div>
 
@@ -681,7 +726,7 @@ export default function Events() {
 
                   {/* Description */}
                   <p className="text-sm text-navy-500 mt-4 leading-relaxed line-clamp-3">
-                    {event.description || 'No event description provided.'}
+                    {event.description || t('No event description provided.')}
                   </p>
 
                   {/* Attendees */}
@@ -689,7 +734,7 @@ export default function Events() {
 
                     <span className="flex items-center gap-1.5 text-sm text-navy-500">
                       <Users className="w-4 h-4 text-orange-500" />
-                      {event.registrations_count} registrations
+                      {t('{count} registrations', { count: event.registrations_count })}
                     </span>
 
                   </div>
@@ -703,20 +748,19 @@ export default function Events() {
                       className="flex-1 px-3 py-2.5 rounded-xl text-sm font-semibold text-navy-700 border border-navy-200 hover:border-orange-300 hover:bg-orange-50 transition-all flex items-center justify-center gap-1.5"
                     >
                       <Eye className="w-4 h-4" />
-                      Details
+                      {t('Details')}
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => toggleRegister(event.id)}
-                      disabled={submitting}
-                      className={`flex-1 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                      onClick={() => openRegistration(event)}
+                                  className={`flex-1 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
                         isRegistered
                           ? 'bg-green-100 text-green-800 hover:bg-green-200'
                           : 'bg-orange-500 text-navy-900 hover:bg-orange-400'
                       }`}
                     >
-                      {isRegistered ? '✓ Registered' : 'Register'}
+                      {isRegistered ? t('✓ Registered') : t('Register')}
                     </button>
 
                   </div>
@@ -762,7 +806,7 @@ export default function Events() {
           </span>
 
           <span className="absolute top-4 left-4 badge-saffron">
-            {selectedEvent.community?.name || 'No community assigned'}
+            {selectedEvent.community?.name || t('No community assigned')}
           </span>
 
         </div>
@@ -772,20 +816,20 @@ export default function Events() {
 
           <p className="flex items-center gap-3 text-sm text-navy-700">
             <CalendarDays className="w-4 h-4 text-orange-500 shrink-0" />
-            {formatDate(selectedEvent.starts_at)}
+            {formatEventDate(selectedEvent.starts_at, undefined, intlLocale)}
           </p>
 
           <p className="flex items-center gap-3 text-sm text-navy-700">
             <Clock className="w-4 h-4 text-orange-500 shrink-0" />
             <span>
-              {formatTime(selectedEvent.starts_at)}
-              {selectedEvent.ends_at ? ` · Ends ${formatEventDateTime(selectedEvent.ends_at)}` : ''}
+              {formatEventTime(selectedEvent.starts_at, undefined, intlLocale)}
+              {selectedEvent.ends_at ? ` · ${t('Ends {datetime}', { datetime: formatEventDateTime(selectedEvent.ends_at, undefined, intlLocale) })}` : ''}
             </span>
           </p>
 
           <p className="flex items-center gap-3 text-sm text-navy-700">
             <Users className="w-4 h-4 text-orange-500 shrink-0" />
-            {selectedEvent.registrations_count} registrations
+            {t('{count} registrations', { count: selectedEvent.registrations_count })}
           </p>
 
         </div>
@@ -793,7 +837,7 @@ export default function Events() {
         {/* Description */}
         <div>
           <h4 className="font-bold text-navy-900 mb-2">
-            About this event
+            {t('About this event')}
           </h4>
           <p className="text-navy-600 text-sm leading-relaxed">
             {selectedEvent.description}
@@ -803,9 +847,9 @@ export default function Events() {
         {/* Organizer */}
         <div className="border-t border-navy-100 pt-3">
           <p className="text-sm text-navy-500">
-            Organised by:
+            {t('Organised by:')}
             <span className="font-semibold text-navy-800 ml-1">
-              {selectedEvent.community?.name || 'No community assigned'}
+              {selectedEvent.community?.name || t('No community assigned')}
             </span>
           </p>
         </div>
@@ -813,8 +857,7 @@ export default function Events() {
         {/* Register */}
         <button
           type="button"
-          onClick={() => toggleRegister(selectedEvent.id)}
-          disabled={submitting}
+          onClick={() => openRegistration(selectedEvent)}
           className={`w-full py-3.5 rounded-xl font-bold transition-all ${
             registeredSet.has(String(selectedEvent.id))
               ? 'bg-green-100 text-green-800 hover:bg-green-200'
@@ -822,13 +865,32 @@ export default function Events() {
           }`}
         >
           {registeredSet.has(String(selectedEvent.id))
-            ? '✓ You are Registered'
-            : 'Register for this Event'}
+            ? t('✓ You are Registered')
+            : t('Register for this Event')}
         </button>
 
       </div>
     )}
   </Modal>
+
+  <EventRegistrationFormModal
+    isOpen={registrationOpen}
+    onClose={() => setRegistrationOpen(false)}
+    event={registrationEvent}
+    user={user}
+    onSuccess={handleRegistrationSuccess}
+  />
+
+  <EventProposalFormModal
+    isOpen={proposalOpen}
+    onClose={() => setProposalOpen(false)}
+    user={user}
+    initialProposal={proposalToEdit}
+    onSubmitted={() => {
+      setNotice(t('Event proposal submitted for approval.'));
+      setProposalToEdit(null);
+    }}
+  />
 
 </div>
 );

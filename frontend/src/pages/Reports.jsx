@@ -17,8 +17,10 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { getReports } from '../services/userFeatures';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function Reports() {
+  const { t, intlLocale } = useLanguage();
   const [activeScope, setActiveScope] = useState('All');
   const [selectedReport, setSelectedReport] = useState(null);
   const [search, setSearch] = useState('');
@@ -47,7 +49,7 @@ export default function Reports() {
         }
       })
       .catch((requestError) => {
-        if (active) setError(requestError.response?.data?.message || 'Unable to load reports.');
+        if (active) setError(requestError.response?.data?.message || t('Unable to load reports.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -110,27 +112,25 @@ export default function Reports() {
             <div className="inline-flex items-center gap-2 border border-saffron-400/30 bg-saffron-500/10 backdrop-blur-md px-4 py-2 rounded-full mb-6">
               <Sparkles className="w-4 h-4 text-saffron-400" />
               <span className="text-saffron-300 text-xs sm:text-sm font-bold uppercase tracking-[0.2em]">
-                Research · Insights · Impact
+                {t('Research · Insights · Impact')}
               </span>
             </div>
 
             {/* Heading */}
             <h1 className="text-4xl sm:text-5xl lg:text-7xl font-extrabold text-white leading-[1.08] tracking-tight">
-              Reports &
+              {t('Reports &')}
               <span className="block text-saffron-400 mt-2">
-                Insights
+                {t('Insights')}
               </span>
             </h1>
 
             <h2 className="text-xl sm:text-2xl lg:text-3xl text-white/80 font-medium mt-4">
-              रिपोर्ट और विश्लेषण
+              {t('Reports and Analysis')}
             </h2>
 
             {/* Description */}
             <p className="text-white/65 text-base sm:text-lg lg:text-xl leading-relaxed mt-6 max-w-2xl">
-              Discover the voices, experiences and ideas shaping India's future.
-              Explore community insights, local challenges and reports that
-              bring meaningful change.
+              {t("Discover the voices, experiences and ideas shaping India's future. Explore community insights, local challenges and reports that bring meaningful change.")}
             </p>
 
             {/* Buttons */}
@@ -140,7 +140,7 @@ export default function Reports() {
                 onClick={scrollToReports}
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white font-bold shadow-lg shadow-saffron-900/20 transition-all hover:-translate-y-0.5"
               >
-                Explore Reports
+                {t('Explore Reports')}
                 <ArrowRight className="w-5 h-5" />
               </button>
 
@@ -150,7 +150,7 @@ export default function Reports() {
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 backdrop-blur-sm text-white font-semibold transition-all"
               >
                 <BookOpen className="w-5 h-5" />
-                View Insights
+                {t('View Insights')}
               </button>
             </div>
 
@@ -165,7 +165,7 @@ export default function Reports() {
                 {total}
               </p>
               <p className="text-white/50 text-xs sm:text-sm mt-1">
-                Total Reports
+                {t('Total Reports')}
               </p>
             </div>
 
@@ -175,7 +175,7 @@ export default function Reports() {
                 {reports.length}
               </p>
               <p className="text-white/50 text-xs sm:text-sm mt-1">
-                Reports on This Page
+                {t('Reports on This Page')}
               </p>
             </div>
 
@@ -185,7 +185,7 @@ export default function Reports() {
                 {attachedReportCount}
               </p>
               <p className="text-white/50 text-xs sm:text-sm mt-1">
-                Files on This Page
+                {t('Files on This Page')}
               </p>
             </div>
 
@@ -202,9 +202,7 @@ export default function Reports() {
           <Info className="w-5 h-5 text-saffron-600 flex-shrink-0 mt-0.5" />
 
           <p className="text-sm text-saffron-800 leading-relaxed">
-            Only reports marked published by administrators are shown here.
-            Only published reports are shown here. PDF files are available
-for download when an administrator has attached a report document.
+            {t('Only reports marked published by administrators are shown here. PDF files are available for download when an administrator has attached a report document.')}
           </p>
         </div>
       </div>
@@ -217,17 +215,15 @@ for download when an administrator has attached a report document.
           <div className="mb-9">
             <div className="flex items-center gap-2 text-saffron-600 font-bold text-xs uppercase tracking-[0.2em] mb-3">
               <span className="w-8 h-0.5 bg-saffron-500" />
-              Knowledge Hub
+              {t('Knowledge Hub')}
             </div>
 
             <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-950">
-              Explore Reports
+              {t('Explore Reports')}
             </h2>
 
             <p className="text-navy-500 mt-3 max-w-2xl leading-relaxed">
-              Browse reports, research summaries and community insights.
-              Use filters to discover information relevant to your region
-              and interests.
+              {t('Browse reports, research summaries and community insights. Use filters to discover information relevant to your region and interests.')}
             </p>
           </div>
 
@@ -247,7 +243,7 @@ for download when an administrator has attached a report document.
               />
 
               <select
-                aria-label="Filter reports by scope"
+                aria-label={t('Filter reports by scope')}
                 value={activeScope}
                 onChange={(event) => {
                   setActiveScope(event.target.value);
@@ -255,10 +251,10 @@ for download when an administrator has attached a report document.
                 }}
                 className="input-field"
               >
-                <option value="All">All scopes</option>
-                <option value="national">National</option>
-                <option value="state">State</option>
-                <option value="district">District</option>
+                <option value="All">{t('All scopes')}</option>
+                <option value="national">{t('National')}</option>
+                <option value="state">{t('State')}</option>
+                <option value="district">{t('District')}</option>
               </select>
             </div>
           </div>
@@ -268,15 +264,11 @@ for download when an administrator has attached a report document.
 
             <div>
               <p className="text-sm text-navy-500">
-                Showing{' '}
-                <strong className="text-navy-800 text-base">
-                  {total}
-                </strong>{' '}
-                report{total !== 1 ? 's' : ''}
+                {t(total !== 1 ? 'Showing {count} reports' : 'Showing {count} report', { count: total })}
               </p>
 
               <p className="text-xs text-navy-400 mt-1">
-                Discover knowledge and insights from across communities
+                {t('Discover knowledge and insights from across communities')}
               </p>
             </div>
 
@@ -292,12 +284,12 @@ for download when an administrator has attached a report document.
           {/* ================= REPORT CARDS ================= */}
           {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
           {loading ? (
-            <p className="py-12 text-center text-navy-600">Loading reports...</p>
+            <p className="py-12 text-center text-navy-600">{t('Loading reports...')}</p>
           ) : reports.length === 0 ? (
             <EmptyState
               icon="📄"
-              title="No reports found"
-              message="Try changing your search or filters to see more reports."
+              title={t('No reports found')}
+              message={t('Try changing your search or filters to see more reports.')}
             />
           ) : (
             <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5 lg:gap-6">
@@ -316,9 +308,9 @@ for download when an administrator has attached a report document.
                     {/* Scope */}
                     <div className="flex items-center justify-between gap-2 flex-wrap mb-4">
                       <span
-                        className={`inline-flex items-center text-xs font-bold px-3 py-1.5 rounded-full border ${scopeColor(report.scope)}`}
+                        className={`inline-flex items-center text-xs font-bold px-3 py-1.5 rounded-full border capitalize ${scopeColor(report.scope)}`}
                       >
-                        {report.scope}
+                        {t(report.scope ? `${report.scope.charAt(0).toUpperCase()}${report.scope.slice(1)}` : 'National')}
                       </span>
                     </div>
 
@@ -336,7 +328,7 @@ for download when an administrator has attached a report document.
                     <div className="flex items-center gap-1.5 text-sm text-navy-400 mt-3">
                       <Calendar className="w-4 h-4 flex-shrink-0" />
 
-                      {report.published_at && new Date(report.published_at).toLocaleDateString('en-IN', {
+                      {report.published_at && new Date(report.published_at).toLocaleDateString(intlLocale, {
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',
@@ -345,7 +337,7 @@ for download when an administrator has attached a report document.
 
                     {/* Summary */}
                     <p className="text-sm text-navy-600 leading-relaxed mt-4 line-clamp-4 flex-1">
-                      {report.description || 'No description provided.'}
+                      {report.description || t('No description provided.')}
                     </p>
 
                     {/* Footer */}
@@ -353,7 +345,7 @@ for download when an administrator has attached a report document.
 
                       <span className="badge-navy text-xs inline-flex items-center gap-1.5">
                         <FileText className="w-3 h-3" />
-                        Published
+                        {t('Published')}
                       </span>
 
                       <button
@@ -361,7 +353,7 @@ for download when an administrator has attached a report document.
                         onClick={() => setSelectedReport(report)}
                         className="inline-flex items-center gap-1.5 text-sm font-bold text-saffron-600 hover:text-saffron-700 transition-colors"
                       >
-                        Read More
+                        {t('Read More')}
                         <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                       </button>
 {report.has_file && report.download_url && (
@@ -369,10 +361,10 @@ for download when an administrator has attached a report document.
     href={report.download_url}
     target="_blank"
     rel="noopener noreferrer"
-    className="inline-flex items-center gap-2 rounded-lg bg-navy-900 px-4 py-2 text-sm font-bold text-white hover:bg-navy-800"
+   className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-bold text-navy-950 hover:bg-orange-400 transition-colors"
   >
     <FileText className="h-4 w-4" />
-    Download PDF
+    {t('Download PDF')}
   </a>
 )}
 
@@ -385,23 +377,23 @@ for download when an administrator has attached a report document.
           )}
 
           {!loading && lastPage > 1 && (
-            <nav className="mt-8 flex items-center justify-center gap-3" aria-label="Report pages">
+            <nav className="mt-8 flex items-center justify-center gap-3" aria-label={t('Public Reports')}>
               <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((current) => current - 1)}
                 className="btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Previous
+                {t('Previous')}
               </button>
-              <span className="text-sm text-navy-600">Page {page} of {lastPage}</span>
+              <span className="text-sm text-navy-600">{t('Page {page} of {last}', { page, last: lastPage })}</span>
               <button
                 type="button"
                 disabled={page >= lastPage}
                 onClick={() => setPage((current) => current + 1)}
                 className="btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Next
+                {t('Next')}
               </button>
             </nav>
           )}
@@ -420,8 +412,8 @@ for download when an administrator has attached a report document.
 
             {/* Badges */}
             <div className="flex flex-wrap gap-2">
-              <span className={`badge ${scopeColor(selectedReport.scope)}`}>
-                {selectedReport.scope}
+              <span className={`badge capitalize ${scopeColor(selectedReport.scope)}`}>
+                {t(selectedReport.scope ? `${selectedReport.scope.charAt(0).toUpperCase()}${selectedReport.scope.slice(1)}` : 'National')}
               </span>
             </div>
 
@@ -431,7 +423,7 @@ for download when an administrator has attached a report document.
               <span className="flex items-center gap-1.5">
                 <Calendar className="w-4 h-4" />
 
-                {selectedReport.published_at && new Date(selectedReport.published_at).toLocaleDateString('en-IN', {
+                {selectedReport.published_at && new Date(selectedReport.published_at).toLocaleDateString(intlLocale, {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
@@ -443,31 +435,31 @@ for download when an administrator has attached a report document.
             {/* Summary */}
             <div>
               <h4 className="font-bold text-navy-900 mb-2">
-                Summary
+                {t('Summary')}
               </h4>
 
               <p className="text-navy-600 leading-relaxed">
-                {selectedReport.description || 'No description provided.'}
+                {selectedReport.description || t('No description provided.')}
               </p>
             </div>
 
             {selectedReport.methodology && (
               <div>
-                <h4 className="font-bold text-navy-900 mb-2">Methodology</h4>
+                <h4 className="font-bold text-navy-900 mb-2">{t('Methodology')}</h4>
                 <p className="text-navy-600 leading-relaxed">{selectedReport.methodology}</p>
               </div>
             )}
 
             {selectedReport.data_sources && (
               <div>
-                <h4 className="font-bold text-navy-900 mb-2">Data Sources</h4>
+                <h4 className="font-bold text-navy-900 mb-2">{t('Data Sources')}</h4>
                 <p className="text-navy-600 leading-relaxed">{selectedReport.data_sources}</p>
               </div>
             )}
 
             {selectedReport.has_file && (
               <p className="rounded-xl bg-navy-50 p-3 text-xs text-navy-600">
-                This report has an attached file, but the current public API does not provide file downloads.
+                {t('This report has an attached file, but the current public API does not provide file downloads.')}
               </p>
             )}
 

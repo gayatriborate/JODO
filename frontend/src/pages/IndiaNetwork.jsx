@@ -2,6 +2,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { SectionHeader, SearchBar } from '../components/common';
+import { useLanguage } from '../context/LanguageContext';
 import {
   getCommunities,
   getDistricts,
@@ -34,14 +35,14 @@ const getList = (response) => {
   return Array.isArray(result) ? result : [];
 };
 
-const formatDate = (value) => {
-  if (!value) return 'Date not available';
+const formatDate = (value, intlLocale = 'en-IN', unavailableText = 'Date not available') => {
+  if (!value) return unavailableText;
 
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) return String(value);
 
-  return date.toLocaleDateString('en-IN', {
+  return date.toLocaleDateString(intlLocale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -77,6 +78,7 @@ const belongsToSelectedDistrict = (record, stateId, districtId) => {
 };
 
 export default function IndiaNetwork() {
+  const { t, intlLocale } = useLanguage();
   const [selectedStateId, setSelectedStateId] = useState('');
   const [selectedDistrictId, setSelectedDistrictId] = useState('');
   const [regionQuery, setRegionQuery] = useState('');
@@ -135,7 +137,7 @@ export default function IndiaNetwork() {
         if (active) {
           setError(
             requestError.response?.data?.message ||
-              'Unable to load states and Union Territories.'
+              t('Unable to load states and Union Territories.')
           );
         }
       })
@@ -172,7 +174,7 @@ export default function IndiaNetwork() {
         if (active) {
           setError(
             requestError.response?.data?.message ||
-              'Unable to load districts.'
+              t('Unable to load districts.')
           );
         }
       })
@@ -247,7 +249,7 @@ export default function IndiaNetwork() {
         if (active) {
           setError(
             requestError.response?.data?.message ||
-              'Unable to load regional information.'
+              t('Unable to load regional information.')
           );
         }
       })
@@ -302,22 +304,20 @@ export default function IndiaNetwork() {
 
             <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-orange-400/30 bg-orange-500/15 text-orange-300 text-sm font-semibold backdrop-blur-sm">
               <Landmark className="w-4 h-4" />
-              One Nation · Connected Communities
+              {t('One Nation · Connected Communities')}
             </span>
 
             <h1 className="mt-6 text-4xl sm:text-5xl lg:text-7xl font-extrabold text-white leading-tight">
-              India Network
+              {t('India Network')}
               <span className="block mt-2 text-orange-400">
-                भारत नेटवर्क
+                {t('Pan-India Network')}
               </span>
             </h1>
 
             <div className="w-20 h-1.5 rounded-full bg-orange-500 mt-6" />
 
             <p className="mt-6 text-white/80 text-base sm:text-lg lg:text-xl leading-relaxed max-w-2xl">
-              Discover the strength of India's communities. Connect with people,
-              explore local initiatives, raise concerns, and bring positive change
-              to every corner of the nation.
+              {t("Discover the strength of India's communities. Connect with people, explore local initiatives, raise concerns, and bring positive change to every corner of the nation.")}
             </p>
 
             <div className="flex flex-wrap gap-4 mt-8">
@@ -327,7 +327,7 @@ export default function IndiaNetwork() {
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-navy-900 font-bold transition-all duration-300 hover:-translate-y-1 shadow-lg shadow-orange-500/20"
               >
                 <MapPin className="w-5 h-5" />
-                Explore Your Region
+                {t('Explore Your Region')}
               </button>
 
               <button
@@ -335,7 +335,7 @@ export default function IndiaNetwork() {
                 onClick={() => scrollToSection('india-states')}
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-white/25 bg-white/10 backdrop-blur-md text-white font-semibold hover:bg-white/20 transition-all duration-300"
               >
-                Discover States
+                {t('Discover States')}
                 <ChevronDown className="w-4 h-4" />
               </button>
             </div>
@@ -347,7 +347,7 @@ export default function IndiaNetwork() {
                   {loadingLocations ? '—' : stateGroups.states.length}
                 </p>
                 <p className="text-xs sm:text-sm text-white/60 mt-1">
-                  States
+                  {t('States')}
                 </p>
               </div>
 
@@ -356,16 +356,16 @@ export default function IndiaNetwork() {
                   {loadingLocations ? '—' : stateGroups.unionTerritories.length}
                 </p>
                 <p className="text-xs sm:text-sm text-white/60 mt-1">
-                  Union Territories
+                  {t('Union Territories')}
                 </p>
               </div>
 
               <div className="border-l-2 border-orange-500 pl-3 sm:pl-4">
                 <p className="text-2xl sm:text-3xl font-extrabold text-white">
-                  1 Nation
+                  {t('1 Nation')}
                 </p>
                 <p className="text-xs sm:text-sm text-white/60 mt-1">
-                  Connected Together
+                  {t('Connected Together')}
                 </p>
               </div>
             </div>
@@ -381,8 +381,8 @@ export default function IndiaNetwork() {
       >
         <div className="container-custom">
           <SectionHeader
-            title="Explore Your Region"
-            subtitle="Select a state and district to discover communities, issues, and events near you."
+            title={t('Explore Your Region')}
+            subtitle={t('Select a state and district to discover communities, issues, and events near you.')}
             center
           />
 
@@ -396,10 +396,10 @@ export default function IndiaNetwork() {
 
                 <div>
                   <h3 className="font-bold text-navy-900">
-                    Select Your Location
+                    {t('Select Your Location')}
                   </h3>
                   <p className="text-sm text-navy-500">
-                    Choose your state and district
+                    {t('Choose your state and district')}
                   </p>
                 </div>
               </div>
@@ -408,7 +408,7 @@ export default function IndiaNetwork() {
 
                 <div>
                   <label className="block text-sm font-semibold text-navy-700 mb-2">
-                    State / UT
+                    {t('State / UT')}
                   </label>
 
                   <div className="relative">
@@ -418,7 +418,7 @@ export default function IndiaNetwork() {
                       className="input-field appearance-none pr-10 cursor-pointer"
                       disabled={loadingLocations}
                     >
-                      <option value="">— Select State —</option>
+                      <option value="">{t('— Select State —')}</option>
 
                       {states.map((state) => (
                         <option key={state.id} value={state.id}>
@@ -433,7 +433,7 @@ export default function IndiaNetwork() {
 
                 <div>
                   <label className="block text-sm font-semibold text-navy-700 mb-2">
-                    District
+                    {t('District')}
                   </label>
 
                   <div className="relative">
@@ -444,7 +444,7 @@ export default function IndiaNetwork() {
                       disabled={!selectedStateId || loadingDistricts}
                     >
                       <option value="">
-                        {loadingDistricts ? 'Loading districts...' : '— Select District —'}
+                        {loadingDistricts ? t('Loading districts...') : t('— Select District —')}
                       </option>
 
                       {districts.map((district) => (
@@ -463,7 +463,7 @@ export default function IndiaNetwork() {
               {locationSelected && (
                 <div className="mt-5 flex items-center gap-2 bg-growth-50 text-growth-700 rounded-xl px-4 py-3 text-sm">
                   <MapPin className="w-4 h-4" />
-                  Selected location:
+                  {t('Selected location:')}
                   <strong>
                     {selectedDistrict.name}, {selectedState.name}
                   </strong>
@@ -502,31 +502,34 @@ export default function IndiaNetwork() {
                 <div className="flex items-center gap-2 text-orange-500 mb-2">
                   <Globe2 className="w-5 h-5" />
                   <span className="text-xs font-bold uppercase tracking-widest">
-                    India Explorer
+                    {t('India Explorer')}
                   </span>
                 </div>
 
                 <h3 className="text-2xl sm:text-3xl font-bold text-navy-900">
-                  Explore the India Network
+                  {t('Explore the India Network')}
                 </h3>
 
                 <p className="mt-1 text-sm text-navy-500">
-                  Choose a state or Union Territory to see its districts.
+                  {t('Choose a state or Union Territory to see its districts.')}
                 </p>
               </div>
 
               <span className="badge-navy">
-                {stateGroups.states.length} States · {stateGroups.unionTerritories.length} Union Territories
+                {t('{states} States · {uts} Union Territories', {
+                  states: stateGroups.states.length,
+                  uts: stateGroups.unionTerritories.length,
+                })}
               </span>
             </div>
 
             {loadingLocations ? (
               <p className="py-8 text-center text-sm text-navy-500">
-                Loading locations...
+                {t('Loading locations...')}
               </p>
             ) : states.length === 0 ? (
               <p className="py-8 text-center text-sm text-navy-500">
-                No locations are currently available.
+                {t('No locations are currently available.')}
               </p>
             ) : (
               <div className="space-y-8">
@@ -545,7 +548,7 @@ export default function IndiaNetwork() {
                         </div>
 
                         <h4 className="text-sm font-bold uppercase tracking-wider text-navy-600">
-                          {label}
+                          {t(label)}
                         </h4>
 
                         <span className="text-xs text-navy-400">
@@ -587,7 +590,7 @@ export default function IndiaNetwork() {
 
                         {filteredLocations.length === 0 && (
                           <p className="col-span-full text-sm text-navy-400 py-3">
-                            No locations found.
+                            {t('No locations found.')}
                           </p>
                         )}
                       </div>
@@ -622,7 +625,7 @@ export default function IndiaNetwork() {
 
                   {loadingRegion ? (
                     <p className="text-navy-200">
-                      Loading regional information...
+                      {t('Loading regional information...')}
                     </p>
                   ) : (
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
@@ -658,7 +661,7 @@ export default function IndiaNetwork() {
                             {stat.value}
                           </p>
                           <p className="text-navy-300 text-sm mt-1">
-                            {stat.label}
+                            {t(stat.label)}
                           </p>
                         </div>
                       ))}
@@ -673,17 +676,17 @@ export default function IndiaNetwork() {
           <section className="px-4 sm:px-6 lg:px-8 pb-16">
             <div className="container-custom">
               <SectionHeader
-                title="Communities Near You"
-                subtitle={`Communities listed for ${selectedDistrict.name}, ${selectedState.name}`}
+                title={t('Communities Near You')}
+                subtitle={t('Communities listed for {district}, {state}', { district: selectedDistrict.name, state: selectedState.name })}
               />
 
               {loadingRegion ? (
                 <p className="text-center py-8 text-navy-500">
-                  Loading communities...
+                  {t('Loading communities...')}
                 </p>
               ) : locationCommunities.length === 0 ? (
                 <p className="text-center py-8 text-navy-500">
-                  No communities are currently listed for this district.
+                  {t('No communities are currently listed for this district.')}
                 </p>
               ) : (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -704,7 +707,7 @@ export default function IndiaNetwork() {
 
                           {community.category && (
                             <span className="badge-saffron mt-2 inline-block">
-                              {community.category}
+                              {t(community.category)}
                             </span>
                           )}
                         </div>
@@ -719,18 +722,19 @@ export default function IndiaNetwork() {
                       <div className="flex items-center justify-between mt-4 pt-3 border-t border-navy-100">
                         <span className="text-xs text-navy-400 flex items-center gap-1">
                           <Users className="w-3.5 h-3.5" />
-                          {community.members_count ??
-                            community.members_count_total ??
-                            community.members ??
-                            0}{' '}
-                          members
+                          {t('{count} members', {
+                            count: community.members_count ??
+                              community.members_count_total ??
+                              community.members ??
+                              0,
+                          })}
                         </span>
 
                         <Link
                           to={`/community/${community.id}`}
                           className="text-sm font-semibold text-orange-600 hover:text-orange-700"
                         >
-                          View <ArrowRight className="w-3.5 h-3.5 inline" />
+                          {t('View')} <ArrowRight className="w-3.5 h-3.5 inline" />
                         </Link>
                       </div>
                     </div>
@@ -744,17 +748,17 @@ export default function IndiaNetwork() {
           <section className="px-4 sm:px-6 lg:px-8 pb-16">
             <div className="container-custom">
               <SectionHeader
-                title="Public Issues"
-                subtitle={`Issues raised by citizens in ${selectedDistrict.name}`}
+                title={t('Public Issues')}
+                subtitle={t('Issues raised by citizens in {district}', { district: selectedDistrict.name })}
               />
 
               {loadingRegion ? (
                 <p className="text-center py-8 text-navy-500">
-                  Loading issues...
+                  {t('Loading issues...')}
                 </p>
               ) : regionIssues.length === 0 ? (
                 <p className="text-center py-8 text-navy-500">
-                  No public issues are currently available for this district.
+                  {t('No public issues are currently available for this district.')}
                 </p>
               ) : (
                 <div className="space-y-4">
@@ -769,24 +773,24 @@ export default function IndiaNetwork() {
 
                       <div className="flex-1 min-w-0">
                         <h4 className="font-semibold text-navy-900">
-                          {issue.title ?? issue.subject ?? 'Untitled issue'}
+                          {issue.title ?? issue.subject ?? t('Untitled issue')}
                         </h4>
 
                         <div className="flex flex-wrap items-center gap-2 mt-2">
                           {(issue.category?.name ?? issue.category) && (
                             <span className="badge-navy">
-                              {issue.category?.name ?? issue.category}
+                              {t(issue.category?.name ?? issue.category)}
                             </span>
                           )}
 
                           {issue.status && (
                             <span className="badge bg-orange-100 text-orange-800">
-                              {issue.status?.name ?? issue.status}
+                              {t(issue.status?.name ?? issue.status)}
                             </span>
                           )}
 
                           <span className="text-xs text-navy-400">
-                            {formatDate(issue.created_at ?? issue.date)}
+                            {formatDate(issue.created_at ?? issue.date, intlLocale, t('Date not available'))}
                           </span>
                         </div>
                       </div>
@@ -801,17 +805,17 @@ export default function IndiaNetwork() {
           <section className="px-4 sm:px-6 lg:px-8 pb-20">
             <div className="container-custom">
               <SectionHeader
-                title="Upcoming Events"
-                subtitle={`Published events listed for ${selectedDistrict.name}`}
+                title={t('Upcoming Events')}
+                subtitle={t('Published events listed for {district}', { district: selectedDistrict.name })}
               />
 
               {loadingRegion ? (
                 <p className="text-center py-8 text-navy-500">
-                  Loading events...
+                  {t('Loading events...')}
                 </p>
               ) : upcomingEvents.length === 0 ? (
                 <p className="text-center py-8 text-navy-500">
-                  No published events are currently available for this district.
+                  {t('No published events are currently available for this district.')}
                 </p>
               ) : (
                 <div className="grid sm:grid-cols-2 gap-6">
@@ -827,14 +831,16 @@ export default function IndiaNetwork() {
 
                         <div className="min-w-0">
                           <h4 className="font-bold text-navy-900">
-                            {event.title ?? event.name ?? 'Untitled event'}
+                            {event.title ?? event.name ?? t('Untitled event')}
                           </h4>
 
                           <p className="text-sm text-navy-500 mt-1">
                             {formatDate(
                               event.start_date ??
                               event.event_date ??
-                              event.date
+                              event.date,
+                              intlLocale,
+                              t('Date not available')
                             )}
                             {event.start_time ? ` · ${event.start_time}` : ''}
                           </p>
@@ -856,7 +862,7 @@ export default function IndiaNetwork() {
                         {event.registrations_count != null && (
                           <span className="text-sm text-navy-500 flex items-center gap-1">
                             <Users className="w-4 h-4" />
-                            {event.registrations_count} registered
+                            {t('{count} registered', { count: event.registrations_count })}
                           </span>
                         )}
                       </div>
@@ -884,12 +890,11 @@ export default function IndiaNetwork() {
                 </div>
 
                 <h3 className="text-xl sm:text-2xl font-bold text-navy-800 mb-3">
-                  Select a State & District
+                  {t('Select a State & District')}
                 </h3>
 
                 <p className="text-navy-400 max-w-md mx-auto text-sm sm:text-base leading-relaxed">
-                  Choose your state and district above to explore communities,
-                  public issues, events, and citizen participation in your region.
+                  {t('Choose your state and district above to explore communities, public issues, events, and citizen participation in your region.')}
                 </p>
 
                 <button
@@ -897,7 +902,7 @@ export default function IndiaNetwork() {
                   onClick={() => scrollToSection('explore-region')}
                   className="mt-6 inline-flex items-center gap-2 bg-navy-900 text-white px-5 py-3 rounded-xl font-semibold hover:bg-navy-800 transition-colors"
                 >
-                  Select Location
+                  {t('Select Location')}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

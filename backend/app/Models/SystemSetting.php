@@ -4,15 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class SystemSetting extends Model
 {
     protected $fillable = [
         'platform_name',
+        'logo_path',
         'platform_description',
         'administrator_email',
         'support_email',
         'support_contact',
+        'contact_info',
         'email_notifications',
         'user_notifications',
         'new_user_registration_notifications',
@@ -50,7 +53,17 @@ class SystemSetting extends Model
             'allow_event_creation' => 'boolean',
             'paid_community_joining_enabled' => 'boolean',
             'content_approver_role_slugs' => 'array',
+            'contact_info' => 'array',
         ];
+    }
+
+    protected $appends = ['logo_url'];
+
+    public function getLogoUrlAttribute(): ?string
+    {
+        return $this->logo_path
+            ? Storage::disk('public')->url($this->logo_path)
+            : null;
     }
 
     public function updatedBy(): BelongsTo
