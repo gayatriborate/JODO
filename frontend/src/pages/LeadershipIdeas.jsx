@@ -343,11 +343,11 @@ export default function LeadershipIdeas() {
               {myIdeasError && <p role="alert" className="mt-2 text-sm text-red-700">{myIdeasError}</p>}
             </div>
             {user ? (
-              <button type="button" onClick={() => setSubmissionOpen((open) => !open)} className="mt-4 shrink-0 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white sm:mt-0">
+              <button type="button" onClick={() => setSubmissionOpen((open) => !open)}className="mt-4 shrink-0 rounded-xl bg-saffron-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-saffron-900/20 transition-all hover:bg-saffron-600 sm:mt-0">
                 {submissionOpen ? t('Close form') : t('Submit an idea')}
               </button>
             ) : (
-              <Link to="/login" className="mt-4 inline-flex shrink-0 rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white sm:mt-0">
+              <Link to="/login" className="mt-4 inline-flex shrink-0 rounded-xl bg-saffron-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-saffron-900/20 transition-all hover:bg-saffron-600 sm:mt-0">
                 {t('Sign in to submit')}
               </Link>
             )}
