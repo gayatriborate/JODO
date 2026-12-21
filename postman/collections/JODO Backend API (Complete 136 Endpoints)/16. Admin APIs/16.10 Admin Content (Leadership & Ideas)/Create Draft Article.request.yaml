@@ -1,0 +1,22 @@
+$kind: http-request
+description: Creates draft article (supports multipart image).
+url: "{{base_url}}/api/admin/content"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "title": "Civic Leadership Series",
+        "excerpt": "Summary",
+        "body": "Body content",
+        "category": "Leadership",
+        "person_name": "Leader Name"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

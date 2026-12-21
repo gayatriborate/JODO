@@ -1,0 +1,39 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/register/send-otp"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "fullName": "Aarav Deshmukh",
+          "email": "aarav@example.com",
+          "mobile": "9876543210",
+          "state": "Maharashtra",
+          "district": "Pune",
+          "city": "Pune",
+          "profession": "Engineer",
+          "age_range": "26-35",
+          "language": "en",
+          "community_id": 1,
+          "terms": true,
+          "privacy": true
+      }
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "OTP sent successfully. Please check your email.",
+          "expires_in": 300
+      }
+order: 1000

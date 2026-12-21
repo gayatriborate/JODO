@@ -1,0 +1,15 @@
+$kind: http-request
+description: Returns single visitor message.
+url: "{{base_url}}/api/admin/contact-messages/:contactMessage"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: contactMessage
+    value: "19"
+    description: Contact Message ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 12000

@@ -1,0 +1,24 @@
+$kind: http-request
+description: Lists scoped administrators (excluding self) + creatable roles.
+url: "{{base_url}}/api/admin/admins"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: role_id
+    value: ""
+    disabled: true
+    description: Role ID
+  - key: status
+    value: ""
+    disabled: true
+    description: active | inactive
+  - key: search
+    value: ""
+    disabled: true
+    description: Name/email/username
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

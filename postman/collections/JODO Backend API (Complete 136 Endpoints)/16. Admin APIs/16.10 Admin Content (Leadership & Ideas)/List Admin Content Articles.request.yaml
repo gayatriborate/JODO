@@ -1,0 +1,24 @@
+$kind: http-request
+description: Paginated articles & citizen idea submissions.
+url: "{{base_url}}/api/admin/content"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Search
+  - key: status
+    value: ""
+    disabled: true
+    description: draft|submitted|under_review|approved|rejected|published
+  - key: per_page
+    value: "6"
+    disabled: true
+    description: 1..100
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

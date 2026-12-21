@@ -1,0 +1,17 @@
+$kind: http-request
+description: Paginated community payment submissions.
+url: "{{base_url}}/api/community-payment/history"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: page
+    value: "1"
+    disabled: true
+    description: Page number
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Get My Payment History.resources/examples
+order: 4000

@@ -1,0 +1,41 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/community-payment/submit"
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: formdata
+    content:
+      - type: text
+        key: community_id
+        value: "2"
+        description: Active community ID
+      - type: text
+        key: transaction_reference
+        value: UTR4321987654
+        description: Optional transaction ref
+      - type: file
+        key: payment_screenshot
+        src: []
+        description: Required image (jpg,jpeg,png,webp, max 5MB)
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Payment screenshot submitted successfully. Waiting for admin approval.",
+          "payment": {
+              "id": 15,
+              "status": "pending"
+          }
+      }
+order: 1000

@@ -1,0 +1,15 @@
+$kind: http-request
+description: Includes coordinators list.
+url: "{{base_url}}/api/admin/communities/:community"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

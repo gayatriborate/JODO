@@ -1,0 +1,28 @@
+$kind: http-request
+description: Authenticates Admin by email/username + password and saves {{admin_token}}.
+url: "{{base_url}}/api/admin/login"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "identifier": "admin@jodo.org",
+        "password": "change-me"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 200 || pm.response.code === 201) {
+        var json = pm.response.json();
+        if (json && json.token) {
+          pm.environment.set("admin_token", json.token);
+        }
+      }
+    language: text/javascript
+examples: ./.resources/Admin Login.resources/examples
+order: 1000

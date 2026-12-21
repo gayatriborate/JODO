@@ -1,0 +1,16 @@
+$kind: http-request
+description: Paginated citizen notifications + unread_count.
+url: "{{base_url}}/api/notifications"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: page
+    value: "1"
+    disabled: true
+    description: Page number
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 1000

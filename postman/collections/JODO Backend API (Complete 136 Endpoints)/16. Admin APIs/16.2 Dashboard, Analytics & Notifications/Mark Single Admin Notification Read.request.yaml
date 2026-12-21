@@ -1,0 +1,15 @@
+$kind: http-request
+description: Marks a single admin notification read.
+url: "{{base_url}}/api/admin/notifications/:notification/read"
+method: PATCH
+headers:
+  Accept: application/json
+pathVariables:
+  - key: notification
+    value: "10"
+    description: Notification ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

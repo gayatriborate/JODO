@@ -1,0 +1,25 @@
+$kind: http-request
+description: Submits idea for review (registered-citizen role only; accepts multipart image).
+url: "{{base_url}}/api/ideas"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "title": "Solar Streetlight Pilot",
+        "category": "Sustainability",
+        "excerpt": "Short summary...",
+        "body": "Full proposal body...",
+        "source_links": [
+            "https://example.org/case-study"
+        ]
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Submit Citizen Idea.resources/examples
+order: 4000

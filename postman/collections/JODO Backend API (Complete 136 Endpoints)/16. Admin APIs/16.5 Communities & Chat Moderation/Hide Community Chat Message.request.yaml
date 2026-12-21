@@ -1,0 +1,25 @@
+$kind: http-request
+description: Moderates/hides a discussion message (requires chat.moderate).
+url: "{{base_url}}/api/admin/communities/:community/messages/:message/hide"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+  - key: message
+    value: "91"
+    description: Message ID
+body:
+  type: json
+  content: |-
+    {
+        "reason": "Violates community guidelines"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

@@ -1,0 +1,41 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/events/:event/register"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  pathVariables:
+    - key: event
+      value: "9"
+      description: Event ID
+  body:
+    type: json
+    content: |-
+      {
+          "full_name": "Aarav Deshmukh",
+          "email": "aarav@example.com",
+          "mobile": "9876543210",
+          "city": "Pune",
+          "notes": "Morning shift"
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Event registration successful.",
+          "registration": {
+              "id": 51,
+              "event_id": 9
+          }
+      }
+order: 1000

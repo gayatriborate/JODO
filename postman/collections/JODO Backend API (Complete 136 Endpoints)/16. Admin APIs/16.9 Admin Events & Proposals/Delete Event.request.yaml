@@ -1,0 +1,15 @@
+$kind: http-request
+description: Soft-deletes event.
+url: "{{base_url}}/api/admin/events/:event"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: event
+    value: "9"
+    description: Event ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

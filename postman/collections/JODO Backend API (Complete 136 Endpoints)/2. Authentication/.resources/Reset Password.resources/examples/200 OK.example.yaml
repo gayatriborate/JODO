@@ -1,0 +1,30 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/reset-password"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "email": "aarav@example.com",
+          "token": "reset-token",
+          "password": "NewPass@123",
+          "password_confirmation": "NewPass@123"
+      }
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Password reset successful."
+      }
+order: 1000

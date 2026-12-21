@@ -1,0 +1,50 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/events"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    - key: search
+      value: ""
+      disabled: true
+      description: Search title/description
+    - key: community_id
+      value: ""
+      disabled: true
+      description: Optional community ID (requires auth+membership)
+    - key: date_from
+      value: ""
+      disabled: true
+      description: YYYY-MM-DD
+    - key: date_to
+      value: ""
+      disabled: true
+      description: YYYY-MM-DD
+    - key: per_page
+      value: "20"
+      disabled: true
+      description: 1..100
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "current_page": 1,
+          "data": [
+              {
+                  "id": 9,
+                  "title": "Clean City Drive",
+                  "status": "published"
+              }
+          ]
+      }
+order: 1000

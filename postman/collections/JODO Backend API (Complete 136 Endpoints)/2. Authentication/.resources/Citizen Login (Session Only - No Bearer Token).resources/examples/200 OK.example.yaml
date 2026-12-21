@@ -1,0 +1,33 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/login"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "identifier": "aarav@example.com",
+          "password": "Password@123",
+          "remember": false
+      }
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Login successful.",
+          "user": {
+              "id": 12,
+              "name": "Aarav Deshmukh"
+          }
+      }
+order: 1000

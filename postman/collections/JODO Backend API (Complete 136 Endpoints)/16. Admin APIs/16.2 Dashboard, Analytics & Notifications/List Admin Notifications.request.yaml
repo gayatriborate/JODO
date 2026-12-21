@@ -1,0 +1,20 @@
+$kind: http-request
+description: Paginated (1..50, default 15) admin notifications.
+url: "{{base_url}}/api/admin/notifications"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: per_page
+    value: "15"
+    disabled: true
+    description: 1..50
+  - key: page
+    value: "1"
+    disabled: true
+    description: Page
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

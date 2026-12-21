@@ -1,0 +1,16 @@
+$kind: http-request
+description: Leaves the selected community.
+url: "{{base_url}}/api/communities/:community/leave"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Leave Specific Community.resources/examples
+order: 6000

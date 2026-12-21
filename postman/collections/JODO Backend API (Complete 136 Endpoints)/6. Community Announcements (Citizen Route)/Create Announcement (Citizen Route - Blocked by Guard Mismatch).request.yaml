@@ -1,0 +1,24 @@
+$kind: http-request
+description: "Note: carries user.active middleware while controller checks Admin. Use /api/admin/communities/:community/announcements instead."
+url: "{{base_url}}/api/communities/:community/announcements"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+body:
+  type: formdata
+  content:
+    - type: text
+      key: title
+      value: Meeting
+    - type: text
+      key: description
+      value: Details
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 2000

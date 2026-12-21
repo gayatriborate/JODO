@@ -1,0 +1,39 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/issues"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "title": "Water Leakage near Sector 4",
+          "category": "Water",
+          "description": "Main pipeline leaking for 3 days.",
+          "state_id": 14,
+          "district_id": 230,
+          "visibility": "public"
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Issue submitted successfully.",
+          "issue": {
+              "id": 8,
+              "tracking_id": "JD-9F2K8L1P4Q",
+              "status": "Submitted"
+          }
+      }
+order: 1000

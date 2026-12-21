@@ -1,0 +1,12 @@
+$kind: http-request
+description: Returns all communities joined by authenticated citizen.
+url: "{{base_url}}/api/my-community"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Get My Joined Communities.resources/examples
+order: 3000

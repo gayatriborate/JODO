@@ -1,0 +1,23 @@
+$kind: http-request
+description: Creates a draft event (supports multipart image).
+url: "{{base_url}}/api/admin/events"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "title": "District Meet",
+        "description": "Details",
+        "category": "Community",
+        "community_id": 1,
+        "venue": "Hall A",
+        "starts_at": "2027-02-01T10:00:00Z"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

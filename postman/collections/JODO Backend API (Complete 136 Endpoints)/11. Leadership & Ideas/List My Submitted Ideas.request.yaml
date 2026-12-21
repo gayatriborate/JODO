@@ -1,0 +1,11 @@
+$kind: http-request
+description: Returns unpaginated array of citizen-submitted ideas.
+url: "{{base_url}}/api/my-ideas"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 3000

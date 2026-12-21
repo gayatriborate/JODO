@@ -1,0 +1,11 @@
+$kind: http-request
+description: Marks all unread admin notifications as read.
+url: "{{base_url}}/api/admin/notifications/read-all"
+method: PATCH
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

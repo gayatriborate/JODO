@@ -1,0 +1,30 @@
+$kind: http-request
+description: Creates a citizen account with password and sets web session cookie. Does NOT return a Bearer token; Android should use OTP endpoints.
+url: "{{base_url}}/api/register"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "fullName": "Aarav Deshmukh",
+        "email": "aarav@example.com",
+        "mobile": "9876543210",
+        "password": "Password@123",
+        "password_confirmation": "Password@123",
+        "state": "Maharashtra",
+        "district": "Pune",
+        "city": "Pune",
+        "profession": "Engineer",
+        "age_range": "26-35",
+        "language": "en",
+        "community_id": 1,
+        "terms": true,
+        "privacy": true
+    }
+auth:
+  type: noauth
+examples: ./.resources/Citizen Register (Session Only - No Bearer Token).resources/examples
+order: 1000

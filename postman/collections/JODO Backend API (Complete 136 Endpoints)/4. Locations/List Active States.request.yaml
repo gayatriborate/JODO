@@ -1,0 +1,10 @@
+$kind: http-request
+description: Returns active states/UTs sorted by name.
+url: "{{base_url}}/api/locations/states"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+examples: ./.resources/List Active States.resources/examples
+order: 1000

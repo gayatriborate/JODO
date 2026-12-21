@@ -1,0 +1,26 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/communities/:community/leave"
+  method: DELETE
+  headers:
+    Accept: application/json
+  pathVariables:
+    - key: community
+      value: "1"
+      description: Community ID
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Community left successfully."
+      }
+order: 1000

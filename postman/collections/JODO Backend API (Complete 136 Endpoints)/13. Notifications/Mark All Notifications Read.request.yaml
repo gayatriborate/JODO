@@ -1,0 +1,11 @@
+$kind: http-request
+description: Marks all citizen notifications as read.
+url: "{{base_url}}/api/notifications/read-all"
+method: PATCH
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 3000

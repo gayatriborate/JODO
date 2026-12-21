@@ -1,0 +1,13 @@
+$kind: http-request
+description: Downloads PDF binary for published report.
+url: "{{base_url}}/api/reports/:report/download"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: report
+    value: "2"
+    description: Report ID
+auth:
+  type: noauth
+order: 2000

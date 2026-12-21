@@ -1,0 +1,11 @@
+$kind: http-request
+description: Revokes current admin token.
+url: "{{base_url}}/api/admin/logout"
+method: POST
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

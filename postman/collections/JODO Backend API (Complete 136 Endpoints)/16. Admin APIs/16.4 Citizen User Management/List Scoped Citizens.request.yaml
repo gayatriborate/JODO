@@ -1,0 +1,32 @@
+$kind: http-request
+description: Paginated citizen accounts filtered by role/status/verification/search.
+url: "{{base_url}}/api/admin/users"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Name/email/mobile
+  - key: role
+    value: ""
+    disabled: true
+    description: Role slug
+  - key: status
+    value: ""
+    disabled: true
+    description: active | inactive
+  - key: verified
+    value: ""
+    disabled: true
+    description: true | false
+  - key: per_page
+    value: "6"
+    disabled: true
+    description: 1..100
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

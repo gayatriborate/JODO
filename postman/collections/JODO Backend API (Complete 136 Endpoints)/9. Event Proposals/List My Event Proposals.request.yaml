@@ -1,0 +1,11 @@
+$kind: http-request
+description: Paginated event proposals submitted by citizen.
+url: "{{base_url}}/api/my-event-proposals"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 1000

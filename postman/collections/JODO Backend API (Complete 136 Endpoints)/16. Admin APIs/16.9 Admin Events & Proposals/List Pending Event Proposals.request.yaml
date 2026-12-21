@@ -1,0 +1,11 @@
+$kind: http-request
+description: Paginated pending citizen event proposals within approval scope.
+url: "{{base_url}}/api/admin/event-proposals"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 7000

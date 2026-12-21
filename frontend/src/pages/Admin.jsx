@@ -511,6 +511,7 @@ export default function Admin() {
   });
 
   const [communityImagePreview, setCommunityImagePreview] = useState('');
+  const [communityImageError, setCommunityImageError] = useState('');
 
   useEffect(() => {
     if (form.image instanceof File) {
@@ -519,7 +520,16 @@ export default function Admin() {
       return () => URL.revokeObjectURL(objectUrl);
     }
 
-    setCommunityImagePreview(form.image_url || '');
+    const rawUrl = typeof form.image_url === 'string' ? form.image_url.trim() : '';
+    if (!rawUrl) {
+      setCommunityImagePreview('');
+      return undefined;
+    }
+
+    const normalized = /^(?:https?:\/\/|\/|data:|blob:)/i.test(rawUrl)
+      ? rawUrl
+      : `/storage/${rawUrl.replace(/^\/+/, '')}`;
+    setCommunityImagePreview(resolveMediaUrl(normalized));
     return undefined;
   }, [form.image, form.image_url]);
 
@@ -1231,6 +1241,7 @@ export default function Admin() {
 
   const openNewEntry = () => {
     setEditingId(null);
+    setCommunityImageError('');
     setEventImageFile(null);
     setEventImagePreview('');
     setForm({
@@ -1264,6 +1275,7 @@ export default function Admin() {
 
   const openEditEntry = (record) => {
     setEditingId(record.id);
+    setCommunityImageError('');
     setEventImageFile(null);
     setEventImagePreview(record.image || '');
 
@@ -1345,6 +1357,7 @@ export default function Admin() {
 
       setCommunityFormSaving(true);
       setCommunityNotice(null);
+      setCommunityImageError('');
       try {
         const communityData = {
           name: title,
@@ -1372,7 +1385,9 @@ export default function Admin() {
           navigate('/admin/login', { replace: true });
           return;
         }
-        setCommunityNotice({ type: 'error', message: getApiErrorMessage(error) });
+        const message = getApiErrorMessage(error);
+        setCommunityImageError(message);
+        setCommunityNotice({ type: 'error', message });
       } finally {
         setCommunityFormSaving(false);
       }
@@ -3252,25 +3267,34 @@ export default function Admin() {
               <label className="block text-sm font-semibold text-navy-700">
                 {t('Community Image')}
                 <input
+                  key={editingId ? `community-image-${editingId}` : 'community-image-new'}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   onChange={(event) => {
                     const file = event.target.files?.[0] || null;
                     if (!file) {
+                      setCommunityImageError('');
                       setForm((current) => ({ ...current, image: null }));
                       return;
                     }
-                    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-                    if (!allowedTypes.includes(file.type)) {
+                    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+                    const hasValidType = allowedTypes.includes(file.type);
+                    const hasValidExt = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+                    if (!hasValidType && !(file.type === '' && hasValidExt)) {
                       event.target.value = '';
-                      setCommunityNotice({ type: 'error', message: t('Please select a JPG, PNG, or WEBP image.') });
+                      const message = t('Please select a JPG, PNG, or WEBP image.');
+                      setCommunityImageError(message);
+                      setCommunityNotice({ type: 'error', message });
                       return;
                     }
                     if (file.size > 5 * 1024 * 1024) {
                       event.target.value = '';
-                      setCommunityNotice({ type: 'error', message: t('Image size must be 5 MB or less.') });
+                      const message = t('Image size must be 5 MB or less.');
+                      setCommunityImageError(message);
+                      setCommunityNotice({ type: 'error', message });
                       return;
                     }
+                    setCommunityImageError('');
                     setCommunityNotice(null);
                     setForm((current) => ({ ...current, image: file }));
                   }}
@@ -3279,6 +3303,11 @@ export default function Admin() {
                 <span className="mt-1 block text-xs font-normal text-slate-500">
                   {t('JPG, PNG, or WEBP. Maximum file size: 5 MB.')}
                 </span>
+                {communityImageError && (
+                  <span role="alert" className="mt-1.5 block text-xs font-semibold text-red-600">
+                    {communityImageError}
+                  </span>
+                )}
               </label>
               {communityImagePreview && (
                 <div className="space-y-2">
@@ -3741,6 +3770,19 @@ export default function Admin() {
           </p>
         ) : communityDetails ? (
           <div className="space-y-5 text-sm">
+            {(communityDetails.image_url || communityDetails.image) && (
+              <img
+                src={resolveMediaUrl(
+                  /^(?:https?:\/\/|\/|data:|blob:)/i.test(
+                    String(communityDetails.image_url || communityDetails.image)
+                  )
+                    ? (communityDetails.image_url || communityDetails.image)
+                    : `/storage/${String(communityDetails.image).replace(/^\/+/, '')}`
+                )}
+                alt={communityDetails.name}
+                className="h-44 w-full rounded-2xl border border-navy-100 object-cover"
+              />
+            )}
             <div>
               <p className="font-bold text-navy-900">{communityDetails.name}</p>
               <p className="mt-1 text-navy-500">{communityDetails.description || t('No description provided.')}</p>

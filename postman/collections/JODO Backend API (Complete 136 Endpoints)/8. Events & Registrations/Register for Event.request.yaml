@@ -1,0 +1,27 @@
+$kind: http-request
+description: Registers citizen for a published event.
+url: "{{base_url}}/api/events/:event/register"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: event
+    value: "9"
+    description: Event ID
+body:
+  type: json
+  content: |-
+    {
+        "full_name": "Aarav Deshmukh",
+        "email": "aarav@example.com",
+        "mobile": "9876543210",
+        "city": "Pune",
+        "notes": "Morning shift"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Register for Event.resources/examples
+order: 3000

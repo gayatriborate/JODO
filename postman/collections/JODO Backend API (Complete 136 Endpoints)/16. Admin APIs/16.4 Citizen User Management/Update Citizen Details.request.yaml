@@ -1,0 +1,23 @@
+$kind: http-request
+description: Updates citizen name, email, mobile, city, profession, age_range, preferred_language.
+url: "{{base_url}}/api/admin/users/:user"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: user
+    value: "12"
+    description: User ID
+body:
+  type: json
+  content: |-
+    {
+        "name": "Aarav Deshmukh",
+        "city": "Nashik"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

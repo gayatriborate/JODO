@@ -1,0 +1,13 @@
+$kind: http-request
+description: Returns single published article.
+url: "{{base_url}}/api/content/:article"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: article
+    value: "4"
+    description: Article ID
+auth:
+  type: noauth
+order: 2000

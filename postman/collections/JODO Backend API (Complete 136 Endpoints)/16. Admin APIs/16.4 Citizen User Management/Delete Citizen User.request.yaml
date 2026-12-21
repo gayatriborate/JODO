@@ -1,0 +1,15 @@
+$kind: http-request
+description: Soft-deletes citizen and revokes tokens (404 if outside scope).
+url: "{{base_url}}/api/admin/users/:user"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: user
+    value: "12"
+    description: User ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

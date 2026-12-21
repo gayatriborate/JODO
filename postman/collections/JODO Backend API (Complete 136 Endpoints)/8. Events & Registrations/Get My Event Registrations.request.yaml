@@ -1,0 +1,11 @@
+$kind: http-request
+description: Paginated event registrations of logged-in citizen.
+url: "{{base_url}}/api/my-event-registrations"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 4000

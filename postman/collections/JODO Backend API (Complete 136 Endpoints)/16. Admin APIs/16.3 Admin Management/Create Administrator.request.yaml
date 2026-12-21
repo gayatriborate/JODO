@@ -1,0 +1,23 @@
+$kind: http-request
+description: Creates scoped admin; omits password to auto-generate temporary_password.
+url: "{{base_url}}/api/admin/admins"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "name": "Pune District Admin",
+        "email": "pune.admin@example.com",
+        "username": "pune_admin",
+        "role_id": 4,
+        "state_id": 14,
+        "district_id": 230
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

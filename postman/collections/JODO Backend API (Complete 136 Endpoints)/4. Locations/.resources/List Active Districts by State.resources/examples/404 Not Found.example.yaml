@@ -1,0 +1,24 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/locations/states/:state/districts"
+  method: GET
+  headers:
+    Accept: application/json
+  pathVariables:
+    - key: state
+      value: "14"
+      description: Active State ID
+response:
+  statusCode: 404
+  statusText: Not Found
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "No query results for model [App\\Models\\State]."
+      }
+order: 2000

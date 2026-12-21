@@ -1,0 +1,12 @@
+$kind: http-request
+description: Leaves the first active membership of the authenticated citizen.
+url: "{{base_url}}/api/communities/leave"
+method: DELETE
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Leave Primary Community.resources/examples
+order: 5000

@@ -1,0 +1,20 @@
+$kind: http-request
+description: Paginated issues reported by authenticated citizen.
+url: "{{base_url}}/api/my-issues"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Exact tracking_id (e.g. JD-XXXXXXXXXX)
+  - key: per_page
+    value: "20"
+    disabled: true
+    description: 1..100
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 3000

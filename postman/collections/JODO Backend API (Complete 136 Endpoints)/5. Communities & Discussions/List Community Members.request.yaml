@@ -1,0 +1,25 @@
+$kind: http-request
+description: Returns paginated members (requires active membership).
+url: "{{base_url}}/api/communities/:community/members"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Search member name/email
+  - key: per_page
+    value: "20"
+    disabled: true
+    description: Items per page
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/List Community Members.resources/examples
+order: 7000

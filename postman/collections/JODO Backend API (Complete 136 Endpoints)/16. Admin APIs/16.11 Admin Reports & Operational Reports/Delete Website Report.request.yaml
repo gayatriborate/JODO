@@ -1,0 +1,15 @@
+$kind: http-request
+description: Soft-deletes report and deletes local PDF file.
+url: "{{base_url}}/api/admin/reports/:report"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: report
+    value: "2"
+    description: Report ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

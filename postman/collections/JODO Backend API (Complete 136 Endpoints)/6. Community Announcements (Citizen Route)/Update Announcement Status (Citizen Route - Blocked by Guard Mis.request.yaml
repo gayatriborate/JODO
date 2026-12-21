@@ -1,0 +1,26 @@
+$kind: http-request
+name: Update Announcement Status (Citizen Route - Blocked by Guard Mismatch)
+description: Use Admin route.
+url: "{{base_url}}/api/communities/:community/announcements/:announcement/status"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+  - key: announcement
+    value: "5"
+    description: Announcement ID
+body:
+  type: json
+  content: |-
+    {
+        "status": "published"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 6000

@@ -1,0 +1,13 @@
+$kind: http-request
+description: Gets public issue with update history and suggestions.
+url: "{{base_url}}/api/issues/:issue"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: issue
+    value: "7"
+    description: Civic Issue ID
+auth:
+  type: noauth
+order: 2000

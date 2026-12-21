@@ -1,0 +1,34 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/issues/:issue/suggestions"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  pathVariables:
+    - key: issue
+      value: "7"
+      description: Civic Issue ID
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Suggesting ward office contact.",
+          "is_anonymous": false
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Suggestion submitted successfully."
+      }
+order: 1000

@@ -1,0 +1,24 @@
+$kind: http-request
+description: Creates a civic issue and returns JD-XXXXXXXXXX tracking ID.
+url: "{{base_url}}/api/issues"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "title": "Water Leakage near Sector 4",
+        "category": "Water",
+        "description": "Main pipeline leaking for 3 days.",
+        "state_id": 14,
+        "district_id": 230,
+        "visibility": "public"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Submit Civic Issue.resources/examples
+order: 4000

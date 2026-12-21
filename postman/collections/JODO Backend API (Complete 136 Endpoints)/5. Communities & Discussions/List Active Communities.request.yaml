@@ -1,0 +1,26 @@
+$kind: http-request
+description: Returns paginated active communities plus category list.
+url: "{{base_url}}/api/communities?per_page=100"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Search community name
+  - key: category
+    value: ""
+    disabled: true
+    description: Filter by category
+  - key: per_page
+    value: "100"
+    description: 1..100 (default 100)
+  - key: page
+    value: "1"
+    disabled: true
+    description: Page number
+auth:
+  type: noauth
+examples: ./.resources/List Active Communities.resources/examples
+order: 1000

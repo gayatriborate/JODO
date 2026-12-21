@@ -441,7 +441,8 @@ class AdminCommunityController extends Controller
         if (
             $newImagePath &&
             $oldImagePath &&
-            $oldImagePath !== $newImagePath
+            $oldImagePath !== $newImagePath &&
+            ! preg_match('/^https?:\/\//i', $oldImagePath)
         ) {
             Storage::disk('public')->delete($oldImagePath);
         }
@@ -512,9 +513,7 @@ class AdminCommunityController extends Controller
             'icon' => $community->icon,
             'image' => $community->image,
 
-            'image_url' => $community->image
-                ? Storage::disk('public')->url($community->image)
-                : null,
+            'image_url' => $community->image_url,
 
             'category' => $community->category,
             'featured' => $community->featured,

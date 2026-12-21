@@ -1,0 +1,15 @@
+$kind: http-request
+description: Publishes saved draft_content to public page.
+url: "{{base_url}}/api/admin/website-pages/:slug/publish"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  - key: slug
+    value: home
+    description: home | about
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 8000

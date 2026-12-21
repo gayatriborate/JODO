@@ -1,0 +1,15 @@
+$kind: http-request
+description: Deletes scoped non-Super-Admin administrator while preserving audit logs.
+url: "{{base_url}}/api/admin/admins/:admin"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: admin
+    value: "2"
+    description: Admin ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

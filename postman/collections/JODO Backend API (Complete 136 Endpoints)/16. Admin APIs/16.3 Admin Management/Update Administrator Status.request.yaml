@@ -1,0 +1,22 @@
+$kind: http-request
+description: Activates or deactivates admin account (cannot deactivate self or last Super Admin).
+url: "{{base_url}}/api/admin/admins/:admin/status"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: admin
+    value: "2"
+    description: Admin ID
+body:
+  type: json
+  content: |-
+    {
+        "status": "inactive"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

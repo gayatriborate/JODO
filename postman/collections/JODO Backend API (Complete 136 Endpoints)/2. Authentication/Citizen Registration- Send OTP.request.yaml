@@ -1,0 +1,29 @@
+$kind: http-request
+name: "Citizen Registration: Send OTP"
+description: Validates registration input and sends a 6-digit OTP to email (throttle 5/min). Use multipart/form-data if sending profile_photo.
+url: "{{base_url}}/api/register/send-otp"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "fullName": "Aarav Deshmukh",
+        "email": "aarav@example.com",
+        "mobile": "9876543210",
+        "state": "Maharashtra",
+        "district": "Pune",
+        "city": "Pune",
+        "profession": "Engineer",
+        "age_range": "26-35",
+        "language": "en",
+        "community_id": 1,
+        "terms": true,
+        "privacy": true
+    }
+auth:
+  type: noauth
+examples: ./.resources/Citizen Registration- Send OTP.resources/examples
+order: 2000

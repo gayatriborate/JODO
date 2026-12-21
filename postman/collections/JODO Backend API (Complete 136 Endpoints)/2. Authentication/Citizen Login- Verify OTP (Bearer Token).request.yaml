@@ -1,0 +1,29 @@
+$kind: http-request
+name: "Citizen Login: Verify OTP (Bearer Token)"
+description: Verifies login OTP and returns Sanctum Bearer token saved to {{auth_token}}.
+url: "{{base_url}}/api/login/verify-otp"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "email": "aarav@example.com",
+        "otp": "123456"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 200 || pm.response.code === 201) {
+        var json = pm.response.json();
+        if (json && json.token) {
+          pm.environment.set("auth_token", json.token);
+        }
+      }
+    language: text/javascript
+examples: ./.resources/Citizen Login- Verify OTP (Bearer Token).resources/examples
+order: 6000

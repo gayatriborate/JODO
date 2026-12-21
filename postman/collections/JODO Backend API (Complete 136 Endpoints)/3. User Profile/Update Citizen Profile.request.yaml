@@ -1,0 +1,25 @@
+$kind: http-request
+description: Updates name, location, profession, age_range, language, or profile_photo (email is prohibited). For file upload in Android/Postman, send POST multipart/form-data with _method=PATCH.
+url: "{{base_url}}/api/profile"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "name": "Aarav Deshmukh",
+        "city": "Pune",
+        "profession": "Teacher",
+        "age_range": "26-35",
+        "preferred_language": "en",
+        "state_id": 14,
+        "district_id": 230
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Update Citizen Profile.resources/examples
+order: 1000

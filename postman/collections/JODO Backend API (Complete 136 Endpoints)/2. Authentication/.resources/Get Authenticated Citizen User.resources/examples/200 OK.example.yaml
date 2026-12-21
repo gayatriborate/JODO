@@ -1,0 +1,27 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/user"
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "user": {
+              "id": 12,
+              "name": "Aarav Deshmukh",
+              "email": "aarav@example.com",
+              "communities": []
+          }
+      }
+order: 1000

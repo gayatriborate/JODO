@@ -1,0 +1,16 @@
+$kind: http-request
+description: Gets event details. Community-bound events require active membership.
+url: "{{base_url}}/api/events/:event"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: event
+    value: "9"
+    description: Event ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Get Single Published Event.resources/examples
+order: 2000

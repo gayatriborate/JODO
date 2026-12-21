@@ -1,0 +1,10 @@
+$kind: http-request
+description: Checks if maintenance mode is active (exempt from 503 block).
+url: "{{base_url}}/api/maintenance-status"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+examples: ./.resources/Get Maintenance Status.resources/examples
+order: 1000

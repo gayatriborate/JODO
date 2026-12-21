@@ -1,0 +1,23 @@
+$kind: http-request
+description: Updates report (use POST+_method=PUT for PDF upload).
+url: "{{base_url}}/api/admin/reports/:report"
+method: PUT
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: report
+    value: "2"
+    description: Report ID
+body:
+  type: json
+  content: |-
+    {
+        "title": "Q4 Civic Report Updated",
+        "scope": "national"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

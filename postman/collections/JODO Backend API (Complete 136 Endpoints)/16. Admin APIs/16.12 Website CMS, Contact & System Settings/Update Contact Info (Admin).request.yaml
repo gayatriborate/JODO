@@ -1,0 +1,21 @@
+$kind: http-request
+description: Updates official email, 10-digit phone, WhatsApp, office address, social links, and legal policies.
+url: "{{base_url}}/api/admin/contact-info"
+method: PUT
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "official_email": "contact@jodo.org",
+        "phone": "9876543210",
+        "whatsapp": "9876543210",
+        "office_address": "Pune, Maharashtra"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 10000

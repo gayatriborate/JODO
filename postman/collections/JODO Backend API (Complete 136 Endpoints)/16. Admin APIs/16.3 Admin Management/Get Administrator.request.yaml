@@ -1,0 +1,15 @@
+$kind: http-request
+description: Shows single admin (cannot view self -> 403).
+url: "{{base_url}}/api/admin/admins/:admin"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: admin
+    value: "2"
+    description: Admin ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

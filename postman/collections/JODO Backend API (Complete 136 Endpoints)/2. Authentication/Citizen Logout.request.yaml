@@ -1,0 +1,12 @@
+$kind: http-request
+description: Revokes current citizen Bearer token.
+url: "{{base_url}}/api/logout"
+method: POST
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Citizen Logout.resources/examples
+order: 10000

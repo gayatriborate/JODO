@@ -1,0 +1,33 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/register/verify-otp"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "email": "aarav@example.com",
+          "otp": "123456"
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Registration successful.",
+          "token": "1|sanctum_token_example",
+          "user": {
+              "id": 12,
+              "name": "Aarav Deshmukh"
+          }
+      }
+order: 1000

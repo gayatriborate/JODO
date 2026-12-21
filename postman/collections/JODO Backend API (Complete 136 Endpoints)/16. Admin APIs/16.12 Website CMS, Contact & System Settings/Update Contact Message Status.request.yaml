@@ -1,0 +1,22 @@
+$kind: http-request
+description: Updates status (new, in_progress, resolved) and auto-marks read.
+url: "{{base_url}}/api/admin/contact-messages/:contactMessage/status"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: contactMessage
+    value: "19"
+    description: Contact Message ID
+body:
+  type: json
+  content: |-
+    {
+        "status": "in_progress"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 14000

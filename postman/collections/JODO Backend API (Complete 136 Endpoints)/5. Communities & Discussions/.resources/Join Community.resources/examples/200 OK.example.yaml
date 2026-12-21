@@ -1,0 +1,30 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/communities/:community/join"
+  method: POST
+  headers:
+    Accept: application/json
+  pathVariables:
+    - key: community
+      value: "1"
+      description: Community ID
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Community joined successfully.",
+          "community": {
+              "id": 1,
+              "name": "Actor Jodo"
+          }
+      }
+order: 1000

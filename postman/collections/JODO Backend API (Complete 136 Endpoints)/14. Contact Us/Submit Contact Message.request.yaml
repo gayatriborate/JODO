@@ -1,0 +1,23 @@
+$kind: http-request
+description: Submits visitor inquiry (throttled 10/min + duplicate/burst protection).
+url: "{{base_url}}/api/contact-messages"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "name": "Priya Joshi",
+        "email": "priya@example.com",
+        "phone": "9876543210",
+        "subject": "Volunteer Inquiry",
+        "message": "I would like to volunteer for district events in Pune."
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Submit Contact Message.resources/examples
+order: 2000

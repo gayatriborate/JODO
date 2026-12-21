@@ -1,0 +1,24 @@
+$kind: http-request
+description: Downloads CSV of aggregated operational metrics.
+url: "{{base_url}}/api/admin/operational-reports/export"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: date_from
+    value: ""
+    disabled: true
+    description: YYYY-MM-DD
+  - key: date_to
+    value: ""
+    disabled: true
+    description: YYYY-MM-DD
+  - key: type
+    value: all
+    disabled: true
+    description: Report category type
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 8000

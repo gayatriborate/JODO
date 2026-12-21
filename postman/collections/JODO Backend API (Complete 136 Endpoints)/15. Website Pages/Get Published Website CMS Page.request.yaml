@@ -1,0 +1,13 @@
+$kind: http-request
+description: Returns published CMS content for home or about page.
+url: "{{base_url}}/api/website-pages/:slug"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: slug
+    value: home
+    description: "Page slug: home or about"
+auth:
+  type: noauth
+order: 1000

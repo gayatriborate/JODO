@@ -1,0 +1,15 @@
+$kind: http-request
+description: Lists draft + published non-expired announcements.
+url: "{{base_url}}/api/admin/communities/:community/announcements"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

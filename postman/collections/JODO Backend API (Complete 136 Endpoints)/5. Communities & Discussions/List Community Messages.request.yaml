@@ -1,0 +1,21 @@
+$kind: http-request
+description: Returns paginated (50) visible discussion messages for a joined community.
+url: "{{base_url}}/api/communities/:community/messages"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: page
+    value: "1"
+    disabled: true
+    description: Page number
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/List Community Messages.resources/examples
+order: 8000

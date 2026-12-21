@@ -1,0 +1,21 @@
+$kind: http-request
+description: Creates report (super-admin or national-administrator; supports multipart PDF <= 20MB).
+url: "{{base_url}}/api/admin/reports"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "title": "Q4 Civic Report",
+        "description": "Overview",
+        "scope": "national",
+        "status": "draft"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

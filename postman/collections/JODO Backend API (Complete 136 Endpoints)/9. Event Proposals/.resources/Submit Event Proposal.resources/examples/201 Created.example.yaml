@@ -1,0 +1,39 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/event-proposals"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "title": "Water Conservation Seminar",
+          "description": "Community workshop on rainwater harvesting.",
+          "category": "Environment",
+          "state_id": 14,
+          "district_id": 230,
+          "venue": "Pune Town Hall",
+          "starts_at": "2027-01-15T10:00:00Z"
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Event proposal submitted successfully. It will be visible after approval.",
+          "proposal": {
+              "id": 22,
+              "approval_status": "pending"
+          }
+      }
+order: 1000

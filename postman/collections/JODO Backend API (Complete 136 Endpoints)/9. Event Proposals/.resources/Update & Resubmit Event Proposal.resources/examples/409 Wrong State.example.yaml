@@ -1,0 +1,35 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/event-proposals/:event"
+  method: PATCH
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  pathVariables:
+    - key: event
+      value: "22"
+      description: Event Proposal ID
+  body:
+    type: json
+    content: |-
+      {
+          "title": "Water Conservation Seminar (Updated)",
+          "description": "Updated agenda and speaker list.",
+          "starts_at": "2027-01-20T10:00:00Z"
+      }
+response:
+  statusCode: 409
+  statusText: Conflict
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Only proposals with requested changes can be edited and resubmitted."
+      }
+order: 2000

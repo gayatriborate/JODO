@@ -1,0 +1,36 @@
+$kind: http-request
+description: Paginated scoped civic issues.
+url: "{{base_url}}/api/admin/issues"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Search
+  - key: status
+    value: ""
+    disabled: true
+    description: Issue status
+  - key: category
+    value: ""
+    disabled: true
+    description: Category
+  - key: date_from
+    value: ""
+    disabled: true
+    description: YYYY-MM-DD
+  - key: date_to
+    value: ""
+    disabled: true
+    description: YYYY-MM-DD
+  - key: per_page
+    value: "6"
+    disabled: true
+    description: 1..100
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

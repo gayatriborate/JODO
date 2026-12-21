@@ -1,0 +1,20 @@
+$kind: http-request
+description: Lists citizen payment requests (Super Admin only).
+url: "{{base_url}}/api/admin/community-payments"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: status
+    value: pending
+    disabled: true
+    description: pending | approved | rejected
+  - key: per_page
+    value: "20"
+    disabled: true
+    description: 1..100
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

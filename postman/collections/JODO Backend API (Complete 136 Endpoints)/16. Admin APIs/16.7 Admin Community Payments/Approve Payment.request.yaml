@@ -1,0 +1,15 @@
+$kind: http-request
+description: Approves payment and activates community membership (Super Admin only).
+url: "{{base_url}}/api/admin/community-payments/:payment/approve"
+method: PATCH
+headers:
+  Accept: application/json
+pathVariables:
+  - key: payment
+    value: "15"
+    description: Payment ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

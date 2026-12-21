@@ -1,0 +1,37 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/community-payment/submit"
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: formdata
+    content:
+      - type: text
+        key: community_id
+        value: "2"
+        description: Active community ID
+      - type: text
+        key: transaction_reference
+        value: UTR4321987654
+        description: Optional transaction ref
+      - type: file
+        key: payment_screenshot
+        src: []
+        description: Required image (jpg,jpeg,png,webp, max 5MB)
+response:
+  statusCode: 422
+  statusText: Unprocessable Content
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Your first community join is free. No payment is required."
+      }
+order: 2000

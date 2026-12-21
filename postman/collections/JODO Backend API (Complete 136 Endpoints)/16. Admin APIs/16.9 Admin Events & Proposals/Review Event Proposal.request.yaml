@@ -1,0 +1,23 @@
+$kind: http-request
+description: Approves, rejects, or requests changes on a pending citizen event proposal.
+url: "{{base_url}}/api/admin/event-proposals/:event/review"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: event
+    value: "22"
+    description: Proposal Event ID
+body:
+  type: json
+  content: |-
+    {
+        "action": "approved",
+        "feedback": "Looks great."
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 8000

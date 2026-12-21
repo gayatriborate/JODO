@@ -1,0 +1,29 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/communities/:community"
+  method: GET
+  headers:
+    Accept: application/json
+  pathVariables:
+    - key: community
+      value: "1"
+      description: Community ID
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "community": {
+              "id": 1,
+              "name": "Actor Jodo",
+              "status": "active",
+              "memberships_count": 18
+          }
+      }
+order: 1000

@@ -1,0 +1,33 @@
+$kind: http-request
+description: Lists published events. Requires Bearer token + membership if community_id filter is sent.
+url: "{{base_url}}/api/events"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Search title/description
+  - key: community_id
+    value: ""
+    disabled: true
+    description: Optional community ID (requires auth+membership)
+  - key: date_from
+    value: ""
+    disabled: true
+    description: YYYY-MM-DD
+  - key: date_to
+    value: ""
+    disabled: true
+    description: YYYY-MM-DD
+  - key: per_page
+    value: "20"
+    disabled: true
+    description: 1..100
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/List Published Events.resources/examples
+order: 1000

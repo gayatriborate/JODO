@@ -1,0 +1,6 @@
+$kind: collection
+description: Complete Postman Collection v2.1 for JODO (Laravel 12 + Sanctum + MySQL) covering all 136 compiled /api/* endpoints across 16 modules.
+variables:
+  base_url: http://127.0.0.1:8000
+  auth_token: ""
+  admin_token: ""

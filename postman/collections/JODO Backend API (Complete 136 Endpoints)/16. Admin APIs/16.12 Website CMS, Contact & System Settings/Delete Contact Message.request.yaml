@@ -1,0 +1,15 @@
+$kind: http-request
+description: Deletes visitor contact message.
+url: "{{base_url}}/api/admin/contact-messages/:contactMessage"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: contactMessage
+    value: "19"
+    description: Contact Message ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 15000

@@ -1,0 +1,11 @@
+name: JODO Android API - Local / LAN
+values:
+  - key: base_url
+    value: 'http://127.0.0.1:8000'
+    description: 'Local dev URL. For Android Emulator use http://10.0.2.2:8000. For a physical phone on Wi-Fi LAN use http://<YOUR_PC_LAN_IP>:8000 (with php artisan serve --host=0.0.0.0 --port=8000). For production use https://your-domain.com.'
+  - key: auth_token
+    value: ''
+    description: 'Sanctum Bearer token for an authenticated Citizen (App\Models\User), returned by POST /api/register/verify-otp or POST /api/login/verify-otp.'
+  - key: admin_token
+    value: ''
+    description: 'Sanctum Bearer token for an authenticated Administrator (App\Models\Admin), returned by POST /api/admin/login.'

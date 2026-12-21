@@ -1,0 +1,15 @@
+$kind: http-request
+description: Streams submitted payment screenshot image (Super Admin only).
+url: "{{base_url}}/api/admin/community-payments/:payment/screenshot"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: payment
+    value: "15"
+    description: Payment ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

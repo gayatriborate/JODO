@@ -1,0 +1,18 @@
+$kind: http-request
+description: Deletes announcement and stored files.
+url: "{{base_url}}/api/admin/communities/:community/announcements/:announcement"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+  - key: announcement
+    value: "5"
+    description: Announcement ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

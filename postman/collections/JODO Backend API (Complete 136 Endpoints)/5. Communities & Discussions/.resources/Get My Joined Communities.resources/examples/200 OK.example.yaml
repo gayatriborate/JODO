@@ -1,0 +1,32 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/my-community"
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "communities": [
+              {
+                  "id": 1,
+                  "name": "Actor Jodo",
+                  "membership_id": 44
+              }
+          ],
+          "community": {
+              "id": 1,
+              "name": "Actor Jodo"
+          }
+      }
+order: 1000

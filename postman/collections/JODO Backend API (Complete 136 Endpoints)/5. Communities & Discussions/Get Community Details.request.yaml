@@ -1,0 +1,14 @@
+$kind: http-request
+description: Returns single active community with memberships_count.
+url: "{{base_url}}/api/communities/:community"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+auth:
+  type: noauth
+examples: ./.resources/Get Community Details.resources/examples
+order: 2000

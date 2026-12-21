@@ -1,0 +1,11 @@
+$kind: http-request
+description: Returns normalized official contact_info.
+url: "{{base_url}}/api/admin/contact-info"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 9000

@@ -1,0 +1,22 @@
+$kind: http-request
+description: Updates community (use POST+_method=PATCH for image upload).
+url: "{{base_url}}/api/admin/communities/:community"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+body:
+  type: json
+  content: |-
+    {
+        "description": "Updated community description"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

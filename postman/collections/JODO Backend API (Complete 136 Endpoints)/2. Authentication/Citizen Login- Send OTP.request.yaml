@@ -1,0 +1,18 @@
+$kind: http-request
+name: "Citizen Login: Send OTP"
+description: Sends 6-digit login OTP to active citizen email (throttle 5/min).
+url: "{{base_url}}/api/login/send-otp"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "email": "aarav@example.com"
+    }
+auth:
+  type: noauth
+examples: ./.resources/Citizen Login- Send OTP.resources/examples
+order: 5000

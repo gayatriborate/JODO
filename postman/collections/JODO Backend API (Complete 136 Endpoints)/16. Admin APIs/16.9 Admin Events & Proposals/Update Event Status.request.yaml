@@ -1,0 +1,22 @@
+$kind: http-request
+description: Publishes or unpublishes admin event.
+url: "{{base_url}}/api/admin/events/:event/status"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: event
+    value: "9"
+    description: Event ID
+body:
+  type: json
+  content: |-
+    {
+        "status": "published"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

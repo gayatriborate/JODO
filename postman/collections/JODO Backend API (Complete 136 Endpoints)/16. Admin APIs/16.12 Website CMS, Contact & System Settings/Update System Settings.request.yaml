@@ -1,0 +1,25 @@
+$kind: http-request
+description: Updates platform settings, feature flags, OTP limits, and maintenance_mode (Super Admin only).
+url: "{{base_url}}/api/admin/settings"
+method: PUT
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "platform_name": "JODO",
+        "email_notifications": true,
+        "user_notifications": true,
+        "maintenance_mode": false,
+        "allow_citizen_registration": true,
+        "allow_community_creation": true,
+        "allow_event_creation": true,
+        "paid_community_joining_enabled": true
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

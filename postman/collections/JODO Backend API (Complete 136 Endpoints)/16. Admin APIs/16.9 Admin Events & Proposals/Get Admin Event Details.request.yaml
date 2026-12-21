@@ -1,0 +1,15 @@
+$kind: http-request
+description: Includes description and citizen registrations.
+url: "{{base_url}}/api/admin/events/:event"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: event
+    value: "9"
+    description: Event ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

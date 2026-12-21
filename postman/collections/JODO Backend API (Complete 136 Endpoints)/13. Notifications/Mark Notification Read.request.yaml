@@ -1,0 +1,15 @@
+$kind: http-request
+description: Marks one citizen notification as read.
+url: "{{base_url}}/api/notifications/:notification/read"
+method: PATCH
+headers:
+  Accept: application/json
+pathVariables:
+  - key: notification
+    value: "40"
+    description: Notification ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 2000

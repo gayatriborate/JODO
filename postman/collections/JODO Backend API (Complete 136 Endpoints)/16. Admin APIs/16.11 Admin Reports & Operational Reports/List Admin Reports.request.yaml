@@ -1,0 +1,28 @@
+$kind: http-request
+description: Paginated scoped website reports.
+url: "{{base_url}}/api/admin/reports"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Search
+  - key: status
+    value: ""
+    disabled: true
+    description: draft | published
+  - key: scope
+    value: ""
+    disabled: true
+    description: national | state | district
+  - key: per_page
+    value: "6"
+    disabled: true
+    description: 1..100
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

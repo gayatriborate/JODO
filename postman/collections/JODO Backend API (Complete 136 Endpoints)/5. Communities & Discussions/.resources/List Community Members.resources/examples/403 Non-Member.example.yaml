@@ -1,0 +1,35 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/communities/:community/members"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    - key: search
+      value: ""
+      disabled: true
+      description: Search member name/email
+    - key: per_page
+      value: "20"
+      disabled: true
+      description: Items per page
+  pathVariables:
+    - key: community
+      value: "1"
+      description: Community ID
+response:
+  statusCode: 403
+  statusText: Forbidden
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Join this community to view its members."
+      }
+order: 2000

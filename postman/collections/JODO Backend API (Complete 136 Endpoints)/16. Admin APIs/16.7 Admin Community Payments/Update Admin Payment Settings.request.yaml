@@ -1,0 +1,21 @@
+$kind: http-request
+description: Updates joining_fee and optional upi_qr (Super Admin only).
+url: "{{base_url}}/api/admin/community-payment/settings"
+method: POST
+headers:
+  Accept: application/json
+body:
+  type: formdata
+  content:
+    - type: text
+      key: joining_fee
+      value: "1000"
+    - type: file
+      key: upi_qr
+      src: []
+      description: Optional QR image <= 5MB
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

@@ -1,0 +1,22 @@
+$kind: http-request
+description: Updates article fields (use POST+_method=PATCH for image upload).
+url: "{{base_url}}/api/admin/content/:content"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: content
+    value: "4"
+    description: Article ID
+body:
+  type: json
+  content: |-
+    {
+        "title": "Updated Title"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

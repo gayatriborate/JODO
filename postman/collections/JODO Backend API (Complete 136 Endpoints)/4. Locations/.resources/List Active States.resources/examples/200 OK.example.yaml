@@ -1,0 +1,27 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/locations/states"
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "data": [
+              {
+                  "id": 14,
+                  "name": "Maharashtra",
+                  "code": "MH",
+                  "type": "state"
+              }
+          ]
+      }
+order: 1000

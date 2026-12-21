@@ -1,0 +1,19 @@
+$kind: http-request
+description: Web session login with email/mobile + password. Does NOT return Bearer token.
+url: "{{base_url}}/api/login"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "identifier": "aarav@example.com",
+        "password": "Password@123",
+        "remember": false
+    }
+auth:
+  type: noauth
+examples: ./.resources/Citizen Login (Session Only - No Bearer Token).resources/examples
+order: 4000

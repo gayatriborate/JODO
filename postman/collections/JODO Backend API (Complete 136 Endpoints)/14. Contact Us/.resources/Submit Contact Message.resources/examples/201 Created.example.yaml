@@ -1,0 +1,34 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/contact-messages"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "name": "Priya Joshi",
+          "email": "priya@example.com",
+          "phone": "9876543210",
+          "subject": "Volunteer Inquiry",
+          "message": "I would like to volunteer for district events in Pune."
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Thank you for contacting JODO. Your message has been submitted successfully.",
+          "submission_id": 19
+      }
+order: 1000

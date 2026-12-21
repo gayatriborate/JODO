@@ -1,0 +1,25 @@
+$kind: http-request
+description: Submits event proposal for admin/coordinator approval (accepts multipart for optional image).
+url: "{{base_url}}/api/event-proposals"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+        "title": "Water Conservation Seminar",
+        "description": "Community workshop on rainwater harvesting.",
+        "category": "Environment",
+        "state_id": 14,
+        "district_id": 230,
+        "venue": "Pune Town Hall",
+        "starts_at": "2027-01-15T10:00:00Z"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Submit Event Proposal.resources/examples
+order: 2000

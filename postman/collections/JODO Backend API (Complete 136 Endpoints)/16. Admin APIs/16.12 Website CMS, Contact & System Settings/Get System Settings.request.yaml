@@ -1,0 +1,11 @@
+$kind: http-request
+description: Returns system settings and content approver role options (Super Admin only).
+url: "{{base_url}}/api/admin/settings"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

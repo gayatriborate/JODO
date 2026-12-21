@@ -1,0 +1,15 @@
+$kind: http-request
+description: Gets full article including body.
+url: "{{base_url}}/api/admin/content/:content"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: content
+    value: "4"
+    description: Article ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

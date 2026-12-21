@@ -1,0 +1,14 @@
+$kind: http-request
+description: Returns active districts within an active state.
+url: "{{base_url}}/api/locations/states/:state/districts"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: state
+    value: "14"
+    description: Active State ID
+auth:
+  type: noauth
+examples: ./.resources/List Active Districts by State.resources/examples
+order: 2000

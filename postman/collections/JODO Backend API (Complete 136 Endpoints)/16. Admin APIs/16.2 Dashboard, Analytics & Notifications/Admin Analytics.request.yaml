@@ -1,0 +1,24 @@
+$kind: http-request
+description: Role-scoped analytics statistics, trends, and regional breakdowns.
+url: "{{base_url}}/api/admin/analytics"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: date_from
+    value: 2026-01-01
+    disabled: true
+    description: YYYY-MM-DD
+  - key: date_to
+    value: 2026-12-31
+    disabled: true
+    description: YYYY-MM-DD
+  - key: group
+    value: monthly
+    disabled: true
+    description: monthly | yearly
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

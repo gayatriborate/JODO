@@ -1,0 +1,22 @@
+$kind: http-request
+description: Activates or deactivates citizen account.
+url: "{{base_url}}/api/admin/users/:user/status"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: user
+    value: "12"
+    description: User ID
+body:
+  type: json
+  content: |-
+    {
+        "status": "active"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

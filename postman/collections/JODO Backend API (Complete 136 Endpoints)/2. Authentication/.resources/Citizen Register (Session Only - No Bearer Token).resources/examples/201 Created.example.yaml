@@ -1,0 +1,44 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/register"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "fullName": "Aarav Deshmukh",
+          "email": "aarav@example.com",
+          "mobile": "9876543210",
+          "password": "Password@123",
+          "password_confirmation": "Password@123",
+          "state": "Maharashtra",
+          "district": "Pune",
+          "city": "Pune",
+          "profession": "Engineer",
+          "age_range": "26-35",
+          "language": "en",
+          "community_id": 1,
+          "terms": true,
+          "privacy": true
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Registration successful.",
+          "user": {
+              "id": 12,
+              "name": "Aarav Deshmukh"
+          }
+      }
+order: 1000

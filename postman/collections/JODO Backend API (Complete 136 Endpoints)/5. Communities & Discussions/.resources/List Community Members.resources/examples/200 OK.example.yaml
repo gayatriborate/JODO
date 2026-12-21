@@ -1,0 +1,41 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/communities/:community/members"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    - key: search
+      value: ""
+      disabled: true
+      description: Search member name/email
+    - key: per_page
+      value: "20"
+      disabled: true
+      description: Items per page
+  pathVariables:
+    - key: community
+      value: "1"
+      description: Community ID
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "current_page": 1,
+          "data": [
+              {
+                  "id": 12,
+                  "name": "Aarav Deshmukh"
+              }
+          ]
+      }
+order: 1000

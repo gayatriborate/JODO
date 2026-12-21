@@ -9,6 +9,8 @@ use App\Models\CommunityMember;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AdminCommunityManagementTest extends TestCase
@@ -215,6 +217,86 @@ class AdminCommunityManagementTest extends TestCase
             ->assertJsonValidationErrors('community');
 
         $this->assertSame('active', $community->fresh()->status);
+    }
+
+    public function test_admin_can_upload_and_replace_community_image_and_public_api_returns_image_url(): void
+    {
+        Storage::fake('public');
+
+        $admin = $this->createAdmin();
+        $initialPhoto = UploadedFile::fake()->image('hero-one.jpg', 800, 600);
+
+        $createResponse = $this->actingAs($admin, 'sanctum')
+            ->post('/api/admin/communities', [
+                'name' => 'Visual Artists Jodo',
+                'category' => 'Media & Arts',
+                'description' => 'Artists collective.',
+                'image' => $initialPhoto,
+            ])
+            ->assertCreated();
+
+        $communityId = $createResponse->json('community.id');
+        $firstImagePath = $createResponse->json('community.image');
+        $firstImageUrl = $createResponse->json('community.image_url');
+
+        $this->assertNotEmpty($firstImagePath);
+        $this->assertSame(Storage::disk('public')->url($firstImagePath), $firstImageUrl);
+        Storage::disk('public')->assertExists($firstImagePath);
+
+        // Public show & index endpoints must also return image_url for the uploaded photo.
+        $this->getJson("/api/communities/{$communityId}")
+            ->assertOk()
+            ->assertJsonPath('community.image', $firstImagePath)
+            ->assertJsonPath('community.image_url', $firstImageUrl);
+
+        $this->getJson('/api/communities?search=Visual')
+            ->assertOk()
+            ->assertJsonPath('data.0.image', $firstImagePath)
+            ->assertJsonPath('data.0.image_url', $firstImageUrl);
+
+        // Replacing image deletes the previous file and updates communities.image + image_url.
+        $replacementPhoto = UploadedFile::fake()->image('hero-two.png', 1024, 768);
+
+        $updateResponse = $this->actingAs($admin, 'sanctum')
+            ->post("/api/admin/communities/{$communityId}", [
+                '_method' => 'PATCH',
+                'name' => 'Visual Artists Jodo',
+                'image' => $replacementPhoto,
+            ])
+            ->assertOk();
+
+        $secondImagePath = $updateResponse->json('community.image');
+        $secondImageUrl = $updateResponse->json('community.image_url');
+
+        $this->assertNotEmpty($secondImagePath);
+        $this->assertNotSame($firstImagePath, $secondImagePath);
+        $this->assertSame(Storage::disk('public')->url($secondImagePath), $secondImageUrl);
+        Storage::disk('public')->assertMissing($firstImagePath);
+        Storage::disk('public')->assertExists($secondImagePath);
+
+        // Communities without an image return null for image and image_url.
+        $noPhotoCommunity = $this->createCommunity('No Photo Community');
+        $this->getJson("/api/communities/{$noPhotoCommunity->id}")
+            ->assertOk()
+            ->assertJsonPath('community.image', null)
+            ->assertJsonPath('community.image_url', null);
+
+        // Reject unsupported file formats and files > 5 MB.
+        $this->actingAs($admin, 'sanctum')
+            ->post('/api/admin/communities', [
+                'name' => 'Invalid Image Community',
+                'image' => UploadedFile::fake()->create('doc.pdf', 100, 'application/pdf'),
+            ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('image');
+
+        $this->actingAs($admin, 'sanctum')
+            ->post('/api/admin/communities', [
+                'name' => 'Oversize Image Community',
+                'image' => UploadedFile::fake()->create('huge.jpg', 6000, 'image/jpeg'),
+            ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('image');
     }
 
     private function createAdmin(

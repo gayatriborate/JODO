@@ -1,0 +1,15 @@
+$kind: http-request
+description: Detailed report payload including methodology and data_sources.
+url: "{{base_url}}/api/admin/reports/:report"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: report
+    value: "2"
+    description: Report ID
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

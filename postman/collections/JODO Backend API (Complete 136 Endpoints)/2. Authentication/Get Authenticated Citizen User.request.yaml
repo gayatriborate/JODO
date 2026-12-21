@@ -1,0 +1,12 @@
+$kind: http-request
+description: Returns current citizen user, profile, role, primary community, and all communities.
+url: "{{base_url}}/api/user"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Get Authenticated Citizen User.resources/examples
+order: 9000

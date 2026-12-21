@@ -1,0 +1,25 @@
+$kind: http-request
+description: Saves draft CMS fields for home or about.
+url: "{{base_url}}/api/admin/website-pages/:slug"
+method: PUT
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: slug
+    value: home
+    description: home | about
+body:
+  type: json
+  content: |-
+    {
+        "content": {
+            "hero_badge": "JODO INDIA",
+            "hero_title": "Connect Citizens & Communities"
+        }
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

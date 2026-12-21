@@ -1,0 +1,38 @@
+$kind: http-request
+description: Creates draft or published announcement (multipart optional image & PDF attachment).
+url: "{{base_url}}/api/admin/communities/:community/announcements"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+body:
+  type: formdata
+  content:
+    - type: text
+      key: title
+      value: Monthly Town Hall
+    - type: text
+      key: description
+      value: Agenda details...
+    - type: text
+      key: status
+      value: published
+    - type: text
+      key: is_pinned
+      value: "1"
+    - type: file
+      key: image
+      src: []
+      description: Optional image <= 5MB
+    - type: file
+      key: attachment
+      src: []
+      description: Optional PDF <= 10MB
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

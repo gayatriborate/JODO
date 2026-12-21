@@ -1,0 +1,28 @@
+$kind: http-example
+name: 422 Inactive/Not Found
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/login/send-otp"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "email": "aarav@example.com"
+      }
+response:
+  statusCode: 422
+  statusText: Unprocessable Content
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Unable to send OTP. Check your email or account status."
+      }
+order: 2000

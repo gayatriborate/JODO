@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 class Community extends Model
 {
@@ -17,9 +18,22 @@ class Community extends Model
         'state_id', 'district_id',
     ];
 
+    protected $appends = ['image_url'];
+
     protected function casts(): array
     {
         return ['featured' => 'boolean'];
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        if (! $this->image) {
+            return null;
+        }
+
+        return preg_match('/^https?:\/\//i', $this->image)
+            ? $this->image
+            : Storage::disk('public')->url($this->image);
     }
 
     public function memberships(): HasMany

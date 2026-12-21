@@ -1,0 +1,24 @@
+$kind: http-request
+description: Sends a discussion message (supports idempotent client_key).
+url: "{{base_url}}/api/communities/:community/messages"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+body:
+  type: json
+  content: |-
+    {
+        "message": "Hello everyone!",
+        "client_key": "android-msg-001"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Send Community Message.resources/examples
+order: 9000

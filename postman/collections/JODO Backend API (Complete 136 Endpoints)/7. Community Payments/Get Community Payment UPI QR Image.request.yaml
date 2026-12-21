@@ -1,0 +1,11 @@
+$kind: http-request
+description: Streams UPI QR image binary bytes.
+url: "{{base_url}}/api/community-payment/qr"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+order: 2000

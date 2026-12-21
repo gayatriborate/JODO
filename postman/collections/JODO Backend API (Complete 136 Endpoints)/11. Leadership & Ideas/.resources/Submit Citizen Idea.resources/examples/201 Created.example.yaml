@@ -1,0 +1,39 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/ideas"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "title": "Solar Streetlight Pilot",
+          "category": "Sustainability",
+          "excerpt": "Short summary...",
+          "body": "Full proposal body...",
+          "source_links": [
+              "https://example.org/case-study"
+          ]
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "Your idea was submitted for review.",
+          "idea": {
+              "id": 8,
+              "status": "submitted"
+          }
+      }
+order: 1000

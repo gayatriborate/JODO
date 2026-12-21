@@ -1,0 +1,22 @@
+$kind: http-request
+description: Rejects payment with reason (Super Admin only).
+url: "{{base_url}}/api/admin/community-payments/:payment/reject"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: payment
+    value: "15"
+    description: Payment ID
+body:
+  type: json
+  content: |-
+    {
+        "rejection_reason": "Transaction reference not verified"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

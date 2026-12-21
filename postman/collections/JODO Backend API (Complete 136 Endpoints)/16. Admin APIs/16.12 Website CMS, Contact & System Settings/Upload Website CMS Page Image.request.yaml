@@ -1,0 +1,22 @@
+$kind: http-request
+description: Uploads image for website-pages CMS.
+url: "{{base_url}}/api/admin/website-pages/:slug/images"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  - key: slug
+    value: home
+    description: home | about
+body:
+  type: formdata
+  content:
+    - type: file
+      key: image
+      src: []
+      description: Required image (jpg,jpeg,png,webp, max 5MB)
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 7000

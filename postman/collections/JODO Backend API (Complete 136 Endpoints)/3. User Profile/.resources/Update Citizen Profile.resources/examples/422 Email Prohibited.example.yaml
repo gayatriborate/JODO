@@ -1,0 +1,40 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+request:
+  url: "{{base_url}}/api/profile"
+  method: PATCH
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "name": "Aarav Deshmukh",
+          "city": "Pune",
+          "profession": "Teacher",
+          "age_range": "26-35",
+          "preferred_language": "en",
+          "state_id": 14,
+          "district_id": 230
+      }
+response:
+  statusCode: 422
+  statusText: Unprocessable Content
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "message": "The email field is prohibited.",
+          "errors": {
+              "email": [
+                  "The email field is prohibited."
+              ]
+          }
+      }
+order: 2000

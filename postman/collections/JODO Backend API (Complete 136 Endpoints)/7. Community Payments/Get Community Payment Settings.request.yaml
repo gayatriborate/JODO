@@ -1,0 +1,12 @@
+$kind: http-request
+description: Returns joining_fee and qr_available.
+url: "{{base_url}}/api/community-payment/settings"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{auth_token}}"
+examples: ./.resources/Get Community Payment Settings.resources/examples
+order: 1000

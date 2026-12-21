@@ -1,0 +1,15 @@
+$kind: http-request
+description: Returns draft and published CMS content for home or about.
+url: "{{base_url}}/api/admin/website-pages/:slug"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: slug
+    value: home
+    description: home | about
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

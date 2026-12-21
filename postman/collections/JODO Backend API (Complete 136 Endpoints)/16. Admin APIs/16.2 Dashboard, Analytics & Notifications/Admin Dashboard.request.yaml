@@ -1,0 +1,11 @@
+$kind: http-request
+description: Role-scoped dashboard statistics, recent registrations, recent audit activities, and assigned_scope.
+url: "{{base_url}}/api/admin/dashboard"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

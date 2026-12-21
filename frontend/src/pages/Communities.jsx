@@ -25,6 +25,7 @@ import {
   getCommunityPaymentSettings,
   getCommunityPaymentQr,
   submitCommunityPayment,
+  resolveMediaUrl,
 } from '../services/userFeatures';
 
 import { useAuth } from '../context/AuthContext';
@@ -69,18 +70,29 @@ const normalizeCommunity = (community) => ({
   ),
 
   featured: Boolean(community.featured),
-  image:
-    community.image_url ||
-    community.image ||
-    COMMUNITY_IMAGES.default,
+  image: community.image_url || community.image || '',
 });
 
 const getCommunityImage = (community) => {
-  if (community.image && community.image !== 'default') {
-    return community.image;
+  const raw = community?.image_url || community?.image;
+
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed && trimmed !== 'default') {
+      if (/^\/images\//i.test(trimmed)) {
+        return trimmed;
+      }
+      const normalized = /^(?:https?:\/\/|\/|data:|blob:)/i.test(trimmed)
+        ? trimmed
+        : `/storage/${trimmed.replace(/^\/+/, '')}`;
+      const resolved = resolveMediaUrl(normalized);
+      if (resolved) {
+        return resolved;
+      }
+    }
   }
 
-  const category = String(community.category || '').toLowerCase();
+  const category = String(community?.category || '').toLowerCase();
 
   if (category.includes('culture')) return COMMUNITY_IMAGES.culture;
   if (category.includes('business')) return COMMUNITY_IMAGES.business;
@@ -385,6 +397,8 @@ const toggleJoin = async (community) => {
             alt={community.name}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             onError={(event) => {
+              if (event.currentTarget.dataset.fallbackApplied) return;
+              event.currentTarget.dataset.fallbackApplied = '1';
               event.currentTarget.src = COMMUNITY_IMAGES.default;
             }}
           />

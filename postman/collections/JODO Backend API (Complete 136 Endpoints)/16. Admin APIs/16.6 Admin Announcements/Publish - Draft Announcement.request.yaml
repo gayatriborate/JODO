@@ -1,0 +1,26 @@
+$kind: http-request
+name: Publish / Draft Announcement
+description: Updates announcement status.
+url: "{{base_url}}/api/admin/communities/:community/announcements/:announcement/status"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: community
+    value: "1"
+    description: Community ID
+  - key: announcement
+    value: "5"
+    description: Announcement ID
+body:
+  type: json
+  content: |-
+    {
+        "status": "published"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

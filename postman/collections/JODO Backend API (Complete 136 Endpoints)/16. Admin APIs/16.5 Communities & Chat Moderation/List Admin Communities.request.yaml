@@ -1,0 +1,28 @@
+$kind: http-request
+description: Paginated scoped communities with summary counts.
+url: "{{base_url}}/api/admin/communities"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Search
+  - key: category
+    value: ""
+    disabled: true
+    description: Category
+  - key: status
+    value: ""
+    disabled: true
+    description: active | inactive
+  - key: per_page
+    value: "6"
+    disabled: true
+    description: 1..100
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

@@ -1,0 +1,23 @@
+$kind: http-request
+name: Publish / Draft Report
+description: Publishes or unpublishes a report.
+url: "{{base_url}}/api/admin/reports/:report/status"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: report
+    value: "2"
+    description: Report ID
+body:
+  type: json
+  content: |-
+    {
+        "status": "published"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

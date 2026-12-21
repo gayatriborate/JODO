@@ -1,0 +1,31 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/locations/states/:state/districts"
+  method: GET
+  headers:
+    Accept: application/json
+  pathVariables:
+    - key: state
+      value: "14"
+      description: Active State ID
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "data": [
+              {
+                  "id": 230,
+                  "state_id": 14,
+                  "name": "Pune",
+                  "code": "PUN"
+              }
+          ]
+      }
+order: 1000

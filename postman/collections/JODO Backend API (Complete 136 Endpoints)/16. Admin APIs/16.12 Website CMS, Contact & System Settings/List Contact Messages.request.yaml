@@ -1,0 +1,28 @@
+$kind: http-request
+description: Paginated visitor contact messages + counts.
+url: "{{base_url}}/api/admin/contact-messages"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: status
+    value: ""
+    disabled: true
+    description: new | in_progress | resolved
+  - key: is_read
+    value: ""
+    disabled: true
+    description: true | false | all
+  - key: search
+    value: ""
+    disabled: true
+    description: Search
+  - key: per_page
+    value: "15"
+    disabled: true
+    description: 1..50
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 11000

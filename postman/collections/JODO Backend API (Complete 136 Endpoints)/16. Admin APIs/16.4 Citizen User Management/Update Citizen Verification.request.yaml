@@ -1,0 +1,22 @@
+$kind: http-request
+description: Sets or clears admin_verified_at.
+url: "{{base_url}}/api/admin/users/:user/verification"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+pathVariables:
+  - key: user
+    value: "12"
+    description: User ID
+body:
+  type: json
+  content: |-
+    {
+        "verified": true
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

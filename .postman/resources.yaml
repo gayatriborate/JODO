@@ -1,0 +1,11 @@
+# Use this workspace to collaborate
+workspace:
+  id: b82acd9e-0776-4415-8fb7-69aa09e59ce5
+
+localResources:
+  collections:
+    - ../backend/docs/android-api/JODO_Postman_Collection.json
+
+cloudResources:
+  collections:
+    ../postman/collections/JODO Backend API (Complete 136 Endpoints): 2173ed86-dbff-4312-a7c1-0db53e60190c

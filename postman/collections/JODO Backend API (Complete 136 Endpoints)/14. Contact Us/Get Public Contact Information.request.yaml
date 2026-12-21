@@ -1,0 +1,9 @@
+$kind: http-request
+description: Official JODO email, phone, WhatsApp, office address, social URLs, and legal policies.
+url: "{{base_url}}/api/contact-info"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+order: 1000

@@ -1,0 +1,18 @@
+$kind: http-request
+description: Uploads custom brand logo (Super Admin only).
+url: "{{base_url}}/api/admin/settings/logo"
+method: POST
+headers:
+  Accept: application/json
+body:
+  type: formdata
+  content:
+    - type: file
+      key: logo
+      src: []
+      description: Required image (jpg,jpeg,png,webp, max 5MB)
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

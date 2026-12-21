@@ -1,0 +1,42 @@
+$kind: http-request
+description: Paginated public civic issues with categories and statuses.
+url: "{{base_url}}/api/issues"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Title/description/tracking_id
+  - key: category
+    value: ""
+    disabled: true
+    description: Category filter
+  - key: status
+    value: ""
+    disabled: true
+    description: Status filter
+  - key: state_id
+    value: ""
+    disabled: true
+    description: State ID
+  - key: district_id
+    value: ""
+    disabled: true
+    description: District ID
+  - key: date_from
+    value: ""
+    disabled: true
+    description: YYYY-MM-DD
+  - key: date_to
+    value: ""
+    disabled: true
+    description: YYYY-MM-DD
+  - key: per_page
+    value: "20"
+    disabled: true
+    description: 1..100
+auth:
+  type: noauth
+order: 1000

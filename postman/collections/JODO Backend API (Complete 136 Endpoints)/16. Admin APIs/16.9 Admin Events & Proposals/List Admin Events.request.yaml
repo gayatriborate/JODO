@@ -1,0 +1,28 @@
+$kind: http-request
+description: Paginated scoped events.
+url: "{{base_url}}/api/admin/events"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: search
+    value: ""
+    disabled: true
+    description: Search
+  - key: status
+    value: ""
+    disabled: true
+    description: draft | published
+  - key: community_id
+    value: ""
+    disabled: true
+    description: Community ID
+  - key: per_page
+    value: "6"
+    disabled: true
+    description: 1..100
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

@@ -1,0 +1,46 @@
+$kind: http-example
+auth:
+  type: noauth
+request:
+  url: "{{base_url}}/api/communities?per_page=100"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    - key: search
+      value: ""
+      disabled: true
+      description: Search community name
+    - key: category
+      value: ""
+      disabled: true
+      description: Filter by category
+    - key: per_page
+      value: "100"
+      description: 1..100 (default 100)
+    - key: page
+      value: "1"
+      disabled: true
+      description: Page number
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+          "current_page": 1,
+          "data": [
+              {
+                  "id": 1,
+                  "name": "Actor Jodo",
+                  "memberships_count": 18
+              }
+          ],
+          "categories": [
+              "Arts"
+          ]
+      }
+order: 1000
