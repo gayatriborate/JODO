@@ -2,6 +2,7 @@
   import { useState, useEffect } from 'react';
   import { useParams, Link } from 'react-router-dom';
   import {
+    User,
     Users,
     Calendar,
     ArrowLeft,
@@ -17,6 +18,7 @@
     getEvents,
     getMyCommunity,
     getMyEventRegistrations,
+    resolveMediaUrl,
   } from '../services/userFeatures';
   import { useAuth } from '../context/AuthContext';
   import { useLanguage } from '../context/LanguageContext';
@@ -31,21 +33,85 @@
     'Women & Gender': '/images/community/women.jpg',
     'Education & Academia': '/images/community/education.jpg',
     'Health & Wellness': '/images/community/health.jpg',
-    'Legal & Governance': '/images/community/citizens.jpg',
+    'Legal & Governance': '/images/community/citizen.jpg',
     'Finance & Business': '/images/community/business.jpg',
     'Technology & Engineering': '/images/community/technology.jpg',
     'Media & Arts': '/images/community/technology.jpg',
-    'Sports & Fitness': '/images/community/sports.jpg',
-    'Environment & Climate': '/images/community/environment.jpg',
-    'Social & Civic': '/images/community/citizens.jpg',
-    'Service & Defence': '/images/community/citizens.jpg',
-    'Marginalised & Identity': '/images/community/citizens.jpg',
+    'Sports & Fitness': '/images/community/youth.jpg',
+    'Environment & Climate': '/images/home/environment.jpg',
+    'Social & Civic': '/images/community/social.png',
+    'Service & Defence': '/images/community/citizen.jpg',
+    'Marginalised & Identity': '/images/community/citizen.jpg',
   };
 
-  const DEFAULT_COMMUNITY_IMAGE = '/images/community/default.jpg';
+  const DEFAULT_COMMUNITY_IMAGE = '/images/community/citizen.jpg';
 
-  const getCommunityImage = (community) =>
+  const getFallbackCommunityImage = (community) =>
     COMMUNITY_IMAGES[community?.category] || DEFAULT_COMMUNITY_IMAGE;
+
+  const getCommunityImage = (community) => {
+    const raw = community?.image_url || community?.image;
+
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (trimmed && trimmed !== 'default') {
+        if (/^\/images\//i.test(trimmed)) {
+          return trimmed;
+        }
+        const normalized = /^(?:https?:\/\/|\/|data:|blob:)/i.test(trimmed)
+          ? trimmed
+          : `/storage/${trimmed.replace(/^\/+/, '')}`;
+        const resolved = resolveMediaUrl(normalized);
+        if (resolved) {
+          return resolved;
+        }
+      }
+    }
+
+    return getFallbackCommunityImage(community);
+  };
+
+  const getActiveCoordinator = (community) => {
+    const list = Array.isArray(community?.coordinators) ? community.coordinators : [];
+    const activeRecord =
+      list.find((item) => item?.is_active !== false) ||
+      list[0] ||
+      community?.coordinator ||
+      null;
+
+    if (!activeRecord) return null;
+
+    const person = activeRecord.user || activeRecord;
+    const name = typeof person?.name === 'string' ? person.name.trim() : '';
+    const rawPhoto =
+      person?.profile?.profile_photo_url ||
+      person?.profile?.profile_photo ||
+      person?.profile_photo_url ||
+      person?.profile_photo ||
+      person?.avatar ||
+      '';
+
+    let photo = '';
+    if (typeof rawPhoto === 'string' && rawPhoto.trim()) {
+      const trimmed = rawPhoto.trim();
+      const normalized = /^(?:https?:\/\/|\/|data:|blob:)/i.test(trimmed)
+        ? trimmed
+        : `/storage/${trimmed.replace(/^\/+/, '')}`;
+      photo = resolveMediaUrl(normalized);
+    }
+
+    return name || photo ? { name, photo } : null;
+  };
+
+  const getInitials = (name) => {
+    if (!name) return '';
+    return name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join('');
+  };
 
   export default function CommunityDetails() {
     const { id } = useParams();
@@ -66,6 +132,7 @@
 
     const [error, setError] = useState('');
     const [tab, setTab] = useState('about');
+    const [coordinatorImgFailed, setCoordinatorImgFailed] = useState(false);
 
     // Load community details, related communities and events
    
@@ -73,6 +140,7 @@
 // 1. Load community details and related communities
 useEffect(() => {
   let active = true;
+  setCoordinatorImgFailed(false);
 
   const loadCommunity = async () => {
     setLoading(true);
@@ -310,7 +378,7 @@ useEffect(() => {
             />
             <Link
               to="/communities"
-              className="mt-5 inline-flex rounded-xl bg-navy-900 px-5 py-3 text-sm font-bold text-white"
+              className="mt-5 inline-flex rounded-xl bg-orange-500 hover:bg-orange-600 px-5 py-3 text-sm font-bold text-white"
             >
               {t('Back to All Communities')}
             </Link>
@@ -332,6 +400,8 @@ useEffect(() => {
   community.members?.length ??
   0
 );
+    const coordinator = getActiveCoordinator(community);
+    const coordinatorInitials = getInitials(coordinator?.name);
 
     return (
       <div className="min-h-screen bg-[#f7f8fc]">
@@ -341,6 +411,11 @@ useEffect(() => {
             src={getCommunityImage(community)}
             alt={community.name}
             className="absolute inset-0 w-full h-full object-cover"
+            onError={(event) => {
+              if (event.currentTarget.dataset.fallbackApplied) return;
+              event.currentTarget.dataset.fallbackApplied = '1';
+              event.currentTarget.src = getFallbackCommunityImage(community);
+            }}
           />
 
           <div className="absolute inset-0 bg-gradient-to-r from-[#071629]/95 via-[#0b2038]/75 to-[#0b2038]/30" />
@@ -357,8 +432,18 @@ useEffect(() => {
 
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
               <div className="max-w-3xl">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-5xl sm:text-6xl mb-6 shadow-xl">
-                  {community.icon}
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl overflow-hidden border border-white/20 mb-6 shadow-xl">
+                  <img
+                    key={`square-${community.id}`}
+                    src={getCommunityImage(community)}
+                    alt={community.name}
+                    className="w-full h-full object-cover"
+                    onError={(event) => {
+                      if (event.currentTarget.dataset.fallbackApplied) return;
+                      event.currentTarget.dataset.fallbackApplied = '1';
+                      event.currentTarget.src = getFallbackCommunityImage(community);
+                    }}
+                  />
                 </div>
 
                 <span className="inline-flex items-center rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-200 px-4 py-1.5 text-xs sm:text-sm font-semibold mb-4">
@@ -431,8 +516,18 @@ useEffect(() => {
 
               <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm">
                 <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 text-2xl">
-                    {community.icon}
+                  <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0">
+                    <img
+                      key={`about-${community.id}`}
+                      src={getCommunityImage(community)}
+                      alt={community.name}
+                      className="w-full h-full object-cover"
+                      onError={(event) => {
+                        if (event.currentTarget.dataset.fallbackApplied) return;
+                        event.currentTarget.dataset.fallbackApplied = '1';
+                        event.currentTarget.src = getFallbackCommunityImage(community);
+                      }}
+                    />
                   </div>
 
                   <div className="flex-1">
@@ -444,9 +539,30 @@ useEffect(() => {
                       {community.description}
                     </p>
 
-                    <div className="flex flex-wrap gap-3 mt-6">
-                      <span className="bg-orange-50 text-orange-700 rounded-full px-4 py-2 text-sm font-semibold">
-                        {t(community.category)}
+                    <div className="flex flex-wrap items-center gap-3 mt-6">
+                      {community.category && String(community.category).trim() && (
+                        <span className="bg-orange-50 text-orange-700 rounded-full px-4 py-2 text-sm font-semibold">
+                          {t(community.category)}
+                        </span>
+                      )}
+
+                      <span
+                        title={coordinator?.name || t('Community Coordinator')}
+                        aria-label={coordinator?.name || t('Community Coordinator')}
+                        className="w-9 h-9 rounded-full overflow-hidden border border-slate-200 bg-slate-100 text-[#10243d] flex items-center justify-center shrink-0 text-xs font-bold"
+                      >
+                        {coordinator?.photo && !coordinatorImgFailed ? (
+                          <img
+                            src={coordinator.photo}
+                            alt={coordinator.name || t('Community Coordinator')}
+                            className="w-full h-full object-cover"
+                            onError={() => setCoordinatorImgFailed(true)}
+                          />
+                        ) : coordinatorInitials ? (
+                          coordinatorInitials
+                        ) : (
+                          <User className="w-4 h-4 text-slate-500" />
+                        )}
                       </span>
 
                       <span className="bg-slate-50 text-slate-600 rounded-full px-4 py-2 text-sm flex items-center gap-2">
@@ -605,6 +721,11 @@ useEffect(() => {
                         alt={item.name}
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                         loading="lazy"
+                        onError={(event) => {
+                          if (event.currentTarget.dataset.fallbackApplied) return;
+                          event.currentTarget.dataset.fallbackApplied = '1';
+                          event.currentTarget.src = getFallbackCommunityImage(item);
+                        }}
                       />
 
                       <div className="absolute inset-0 bg-gradient-to-t from-[#071629]/80 via-transparent to-black/10" />
